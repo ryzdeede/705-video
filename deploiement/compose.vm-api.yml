@@ -1,0 +1,29 @@
+# Déploiement segmenté, machine « données » : l'API REST et ses fichiers JSON.
+#
+# Même image, même code que sur une machine. Seule différence : l'API est
+# publiée, mais uniquement sur l'adresse interne de cette VM, et le pare-feu
+# (scripts/pare_feu.sh) n'y laisse entrer que la VM du site.
+
+name: videotheque-api
+
+services:
+  api:
+    extends:
+      file: commun.yml
+      service: flask
+    environment:
+      REPERTOIRE_DONNEES: /donnees
+      CLE_JETONS: ${CLE_JETONS:?}
+      ADMIN_IDENTIFIANT: ${ADMIN_IDENTIFIANT:-admin}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:?}
+    volumes:
+      - ../API:/app:ro
+      - ../API/donnees:/donnees
+    ports:
+      - "${ECOUTE_API:?adresse interne de cette VM et port, ex. 10.0.0.13:5000}:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/api/v1/sante', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s

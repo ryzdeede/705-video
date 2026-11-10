@@ -1,0 +1,28 @@
+# Déploiement segmenté, machine « présentation » : le site Flask.
+#
+# Le site ne contient aucune donnée. Il joint l'API par le réseau (API_URL) et
+# n'est lui-même joignable que par le frontal HTTPS (pare-feu).
+
+name: videotheque-web
+
+services:
+  web:
+    extends:
+      file: commun.yml
+      service: flask
+    environment:
+      API_URL: ${API_URL:?adresse de l'API, ex. http://10.0.0.13:5000/api/v1}
+      CLE_SESSION: ${CLE_SESSION:?}
+      COOKIE_SECURISE: "1"    # le navigateur ne parle au site qu'en HTTPS, par le frontal
+      DERRIERE_PROXY: "1"
+      REPERTOIRE_CACHE: /tmp
+    volumes:
+      - ../serveur:/app:ro
+    ports:
+      - "${ECOUTE_WEB:?adresse interne de cette VM et port, ex. 10.0.0.12:5000}:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/sante', timeout=5)"]
+      interval: 10s
+      timeout: 8s
+      retries: 5
+      start_period: 5s

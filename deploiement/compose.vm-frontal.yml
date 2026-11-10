@@ -1,0 +1,17 @@
+# Déploiement segmenté, machine « frontale » : le proxy HTTPS.
+#
+# C'est la seule machine que les clients peuvent joindre. Elle ne contient ni
+# code applicatif ni donnée : elle chiffre et relaie vers la VM du site.
+
+name: videotheque-frontal
+
+services:
+  proxy:
+    extends:
+      file: commun.yml
+      service: proxy
+    environment:
+      AMONT_WEB: ${AMONT_WEB:?adresse du site, ex. http://10.0.0.12:5000}
+    ports:
+      - "${PUBLICATION_HTTP:-80}:8080"
+      - "${PUBLICATION_HTTPS:-443}:8443"
