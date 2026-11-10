@@ -40,6 +40,10 @@ cd 705v2
 make demarrer
 ```
 
+Le dépôt étant privé, `git clone` demande une authentification : un jeton
+d'accès personnel GitHub, ou une clé SSH déclarée sur GitHub. On peut aussi
+copier le dossier depuis son poste (`scp -r 705v2 etudiant@<machine>:`).
+
 `make demarrer` enchaîne :
 
 1. création de `deploiement/.env` avec des secrets tirés au hasard (la première fois) ;
@@ -236,6 +240,7 @@ sauf `.gitkeep`. Le compte administrateur sera recréé au démarrage suivant.
 | `port is already allocated` | Le port 8080 est pris | Changer `PUBLICATION_WEB` dans `deploiement/.env` |
 | `permission denied` sur le socket Docker | Compte hors du groupe `docker` | `sudo usermod -aG docker $USER`, puis se reconnecter |
 | Conteneur `api` en mauvaise santé, `Permission denied: '/donnees/…'` | `API/donnees/` n'appartient pas au compte des conteneurs | `deploiement/scripts/compte_conteneurs.sh` en root, ou `chown` vers le compte indiqué dans `.env` |
+| Conteneur en mauvaise santé, `Permission denied` ou module introuvable sous `/app` | Le code n'est pas lisible par le compte des conteneurs (machine au masque de création restrictif) | `chmod -R a+rX API serveur` |
 | Bandeau « mode dégradé » qui ne part pas | L'API est arrêtée ou injoignable | `make etat`, `make journaux` |
 | `502 Bad Gateway` par le frontal | Le site est injoignable depuis la VM frontale | Vérifier `AMONT_WEB` et la règle de pare-feu de la VM de présentation |
 | Le site segmenté affiche « mode dégradé » | La VM de présentation ne joint pas l'API | Vérifier `API_URL` et la règle de pare-feu de la VM des données (adresse autorisée) |

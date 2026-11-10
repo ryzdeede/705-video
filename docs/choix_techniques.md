@@ -223,6 +223,8 @@ prévue pour l'administrateur et consultée avant les règles de Docker.
   (vu en cours) ne toucherait ni les routes ni le site.
 - **Pas de pagination** de `GET /films`.
 - **Un seul réalisateur** par film.
+- **Sans le frontal HTTPS** (`make demarrer` simple), le navigateur et le site
+  échangent en clair, mot de passe compris : à réserver au réseau du lab.
 - **Échanges entre VM en HTTP.** Le jeton circule en clair entre le site et
   l'API. C'est acceptable sur un réseau interne filtré par pare-feu ; l'étape
   suivante serait TLS entre les tiers.

@@ -97,5 +97,5 @@ consulte depuis le site.
 ## Ce qui n'est pas couvert
 
 Voir « Limites connues » dans [choix_techniques.md](choix_techniques.md) :
-échanges en clair entre les VM, certificat auto-signé, jeton non révocable
+échanges en clair sans le frontal HTTPS et entre les VM, certificat auto-signé, jeton non révocable
 avant expiration, blocage de compte détournable.
