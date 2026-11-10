@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Données d'exécution : jamais dans le dépôt (catalogue réel, comptes, journal)
+API/donnees/*
+!API/donnees/.gitkeep
+
+# Secrets et certificats : jamais dans le dépôt
+.env
+*.env
+!*.exemple.env
+deploiement/proxy/certs/
