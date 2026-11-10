@@ -1,0 +1,192 @@
+{
+  "films": [
+    {
+      "titre": "Pulp Fiction",
+      "annee": 1994,
+      "realisateur": {"nom": "Tarantino", "prenom": "Quentin"},
+      "acteurs": [
+        {"nom": "Travolta", "prenom": "John"},
+        {"nom": "Thurman", "prenom": "Uma"},
+        {"nom": "Jackson", "prenom": "Samuel L."}
+      ],
+      "genres": ["policier", "drame"],
+      "duree_min": 154,
+      "synopsis": "Les destins de deux tueurs à gages, d'un boxeur et d'un couple de braqueurs se croisent à Los Angeles.",
+      "exemplaires": [
+        {"support": "bluray", "emplacement": "Étagère B2", "etat": "bon"},
+        {"support": "numerique", "emplacement": "/nas/films/pulp_fiction_1994.mkv", "note": "VOST français"}
+      ]
+    },
+    {
+      "titre": "Ran",
+      "annee": 1985,
+      "realisateur": {"nom": "Kurosawa", "prenom": "Akira"},
+      "acteurs": [
+        {"nom": "Nakadai", "prenom": "Tatsuya"},
+        {"nom": "Harada", "prenom": "Mieko"}
+      ],
+      "genres": ["drame", "guerre"],
+      "duree_min": 162,
+      "synopsis": "Un vieux seigneur de guerre partage son domaine entre ses trois fils et déclenche la ruine de sa maison.",
+      "exemplaires": [
+        {"support": "dvd", "emplacement": "Étagère A1", "etat": "abime", "note": "boîtier fendu"}
+      ]
+    },
+    {
+      "titre": "Le Fabuleux Destin d'Amélie Poulain",
+      "annee": 2001,
+      "realisateur": {"nom": "Jeunet", "prenom": "Jean-Pierre"},
+      "acteurs": [
+        {"nom": "Tautou", "prenom": "Audrey"},
+        {"nom": "Kassovitz", "prenom": "Mathieu"}
+      ],
+      "genres": ["comédie", "romance"],
+      "duree_min": 122,
+      "synopsis": "À Montmartre, une jeune serveuse décide d'améliorer discrètement la vie de ceux qui l'entourent.",
+      "exemplaires": [
+        {"support": "dvd", "emplacement": "Étagère A1", "etat": "bon"},
+        {"support": "bluray", "emplacement": "Étagère B1", "etat": "neuf"}
+      ]
+    },
+    {
+      "titre": "La Haine",
+      "annee": 1995,
+      "realisateur": {"nom": "Kassovitz", "prenom": "Mathieu"},
+      "acteurs": [
+        {"nom": "Cassel", "prenom": "Vincent"},
+        {"nom": "Koundé", "prenom": "Hubert"},
+        {"nom": "Taghmaoui", "prenom": "Saïd"}
+      ],
+      "genres": ["drame"],
+      "duree_min": 98,
+      "synopsis": "Vingt-quatre heures de la vie de trois amis d'une cité de banlieue, au lendemain d'une nuit d'émeutes.",
+      "exemplaires": [
+        {"support": "numerique", "emplacement": "/nas/films/la_haine_1995.mp4"}
+      ]
+    },
+    {
+      "titre": "Les Demoiselles de Rochefort",
+      "annee": 1967,
+      "realisateur": {"nom": "Demy", "prenom": "Jacques"},
+      "acteurs": [
+        {"nom": "Deneuve", "prenom": "Catherine"},
+        {"nom": "Dorléac", "prenom": "Françoise"},
+        {"nom": "Kelly", "prenom": "Gene"}
+      ],
+      "genres": ["comédie musicale"],
+      "synopsis": "Deux sœurs jumelles rêvent de quitter Rochefort pour Paris, le temps d'une kermesse qui bouleverse la ville.",
+      "exemplaires": [
+        {"support": "dvd", "emplacement": "Étagère A2", "etat": "bon", "note": "coffret Jacques Demy"}
+      ]
+    },
+    {
+      "titre": "Blade Runner",
+      "annee": 1982,
+      "realisateur": {"nom": "Scott", "prenom": "Ridley"},
+      "acteurs": [
+        {"nom": "Ford", "prenom": "Harrison"},
+        {"nom": "Hauer", "prenom": "Rutger"},
+        {"nom": "Young", "prenom": "Sean"}
+      ],
+      "genres": ["science-fiction"],
+      "duree_min": 117,
+      "synopsis": "Dans un Los Angeles pluvieux, un policier est chargé de retrouver des androïdes en fuite.",
+      "exemplaires": [
+        {"support": "bluray", "emplacement": "Étagère B2", "etat": "bon", "note": "montage final"},
+        {"support": "vhs", "emplacement": "Carton grenier 3", "etat": "abime"}
+      ]
+    },
+    {
+      "titre": "Le Voyage de Chihiro",
+      "annee": 2001,
+      "realisateur": {"nom": "Miyazaki", "prenom": "Hayao"},
+      "acteurs": [
+        {"nom": "Hiiragi", "prenom": "Rumi"}
+      ],
+      "genres": ["animation", "fantastique"],
+      "synopsis": "Une fillette de dix ans se retrouve dans le monde des esprits et doit y travailler pour sauver ses parents.",
+      "exemplaires": [
+        {"support": "bluray", "emplacement": "Étagère B3", "etat": "neuf"},
+        {"support": "numerique", "emplacement": "/nas/films/chihiro_2001.mkv"}
+      ]
+    },
+    {
+      "titre": "Les Tontons flingueurs",
+      "annee": 1963,
+      "realisateur": {"nom": "Lautner", "prenom": "Georges"},
+      "acteurs": [
+        {"nom": "Ventura", "prenom": "Lino"},
+        {"nom": "Blier", "prenom": "Bernard"},
+        {"nom": "Blanche", "prenom": "Francis"}
+      ],
+      "genres": ["comédie", "policier"],
+      "duree_min": 105,
+      "synopsis": "Un ancien truand rangé hérite des affaires louches d'un ami, et de la tutelle de sa fille.",
+      "exemplaires": [
+        {"support": "dvd", "emplacement": "Étagère A2", "etat": "bon"}
+      ]
+    },
+    {
+      "titre": "Parasite",
+      "annee": 2019,
+      "realisateur": {"nom": "Bong", "prenom": "Joon-ho"},
+      "acteurs": [
+        {"nom": "Song", "prenom": "Kang-ho"},
+        {"nom": "Cho", "prenom": "Yeo-jeong"}
+      ],
+      "genres": ["thriller", "drame"],
+      "duree_min": 132,
+      "synopsis": "Une famille sans le sou s'introduit peu à peu au service d'un couple fortuné.",
+      "exemplaires": [
+        {"support": "bluray", "emplacement": "Étagère B3", "etat": "neuf"}
+      ]
+    },
+    {
+      "titre": "Le Parrain",
+      "annee": 1972,
+      "realisateur": {"nom": "Coppola", "prenom": "Francis Ford"},
+      "acteurs": [
+        {"nom": "Brando", "prenom": "Marlon"},
+        {"nom": "Pacino", "prenom": "Al"},
+        {"nom": "Caan", "prenom": "James"}
+      ],
+      "genres": ["policier", "drame"],
+      "duree_min": 175,
+      "synopsis": "La succession du chef vieillissant d'une famille mafieuse new-yorkaise.",
+      "exemplaires": [
+        {"support": "dvd", "emplacement": "Étagère A3", "etat": "bon", "note": "coffret trilogie"},
+        {"support": "numerique", "emplacement": "/nas/films/le_parrain_1972.mkv"}
+      ]
+    },
+    {
+      "titre": "Les Sept Samouraïs",
+      "annee": 1954,
+      "realisateur": {"nom": "Kurosawa", "prenom": "Akira"},
+      "acteurs": [
+        {"nom": "Mifune", "prenom": "Toshirō"},
+        {"nom": "Shimura", "prenom": "Takashi"}
+      ],
+      "genres": ["aventure", "drame"],
+      "duree_min": 207,
+      "synopsis": "Des paysans engagent sept guerriers sans maître pour défendre leur village contre des bandits.",
+      "exemplaires": []
+    },
+    {
+      "titre": "Jurassic Park",
+      "annee": 1993,
+      "realisateur": {"nom": "Spielberg", "prenom": "Steven"},
+      "acteurs": [
+        {"nom": "Neill", "prenom": "Sam"},
+        {"nom": "Dern", "prenom": "Laura"},
+        {"nom": "Goldblum", "prenom": "Jeff"}
+      ],
+      "genres": ["aventure", "science-fiction"],
+      "duree_min": 127,
+      "synopsis": "Avant son ouverture, un parc peuplé de dinosaures clonés échappe à tout contrôle.",
+      "exemplaires": [
+        {"support": "vhs", "emplacement": "Carton grenier 3", "etat": "bon"},
+        {"support": "bluray", "emplacement": "Étagère B1", "etat": "bon"}
+      ]
+    }
+  ]
+}
