@@ -38,4 +38,4 @@ FIN
 
 echo "$FICHIER créé."
 echo "Compte administrateur : admin / $MOT_DE_PASSE"
-echo "(le mot de passe reste lisible dans $FICHIER)"
+echo "(le mot de passe reste lisible dans deploiement/$FICHIER)"
