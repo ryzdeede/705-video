@@ -1,0 +1,90 @@
+# Vidéothèque sur UNE machine : deux conteneurs issus de la même image.
+#
+#   navigateur ──► web ──────────────► api ──────────────► fichiers JSON
+#                  site Flask          API REST            (volume de l'hôte)
+#                  port publié         aucun port publié
+#                  réseaux « frontal » et « interne »      réseau « interne » seul
+#
+# Le cloisonnement existe déjà ici : l'API n'est joignable que par le site.
+# Passer à trois machines (compose.vm-*.yml) ne change que la configuration.
+#
+#   make demarrer          lance cette pile (voir le Makefile à la racine)
+#   make demarrer-https    ajoute le frontal HTTPS (profil « https »)
+
+name: videotheque
+
+services:
+
+  api:
+    extends:
+      file: commun.yml
+      service: flask
+    environment:
+      REPERTOIRE_DONNEES: /donnees
+      CLE_JETONS: ${CLE_JETONS:?absente - lancez d'abord make preparer}
+      ADMIN_IDENTIFIANT: ${ADMIN_IDENTIFIANT:-admin}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:?absent - lancez d'abord make preparer}
+      RECHARGEMENT: ${RECHARGEMENT:-}
+    volumes:
+      - ../API:/app:ro            # le code : volume partagé avec l'hôte, en lecture seule
+      - ../API/donnees:/donnees   # les données : seul répertoire où l'API écrit
+    networks:
+      - interne
+    # Pas de section « ports » : l'API n'est pas publiée sur l'hôte.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/api/v1/sante', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  web:
+    extends:
+      file: commun.yml
+      service: flask
+    environment:
+      API_URL: http://api:5000/api/v1   # seul lien du site vers les données
+      CLE_SESSION: ${CLE_SESSION:?absente - lancez d'abord make preparer}
+      COOKIE_SECURISE: ${COOKIE_SECURISE:-0}
+      DERRIERE_PROXY: ${DERRIERE_PROXY:-0}
+      REPERTOIRE_CACHE: /tmp
+      RECHARGEMENT: ${RECHARGEMENT:-}
+    volumes:
+      - ../serveur:/app:ro
+    ports:
+      - "${PUBLICATION_WEB:-8080}:5000"
+    networks:
+      - frontal
+      - interne
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/sante', timeout=5)"]
+      interval: 10s
+      timeout: 8s
+      retries: 5
+      start_period: 5s
+
+  # Frontal HTTPS, lancé seulement avec le profil « https ».
+  proxy:
+    extends:
+      file: commun.yml
+      service: proxy
+    profiles:
+      - https
+    environment:
+      AMONT_WEB: http://web:5000
+    ports:
+      - "${PUBLICATION_HTTP:-80}:8080"
+      - "${PUBLICATION_HTTPS:-443}:8443"
+    networks:
+      - frontal
+    depends_on:
+      web:
+        condition: service_healthy
+
+networks:
+  frontal: {}
+  interne:
+    internal: true   # réseau sans sortie : ni vers l'hôte, ni vers Internet

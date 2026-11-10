@@ -1,0 +1,46 @@
+# Réglages communs, hérités par les fichiers compose (mot-clé « extends »).
+# Les écrire une seule fois garantit que les conteneurs sont durcis de la même
+# façon sur une machine comme sur trois.
+
+services:
+
+  # Base des deux conteneurs Flask (API et site).
+  flask:
+    image: videotheque-flask:1.0
+    build:
+      context: ./image
+    # Le conteneur tourne avec le compte de l'utilisateur de l'hôte : il peut
+    # écrire dans le répertoire de données monté, et rien de plus.
+    user: "${UID_HOTE:-1000}:${GID_HOTE:-1000}"
+    read_only: true            # système de fichiers du conteneur en lecture seule
+    tmpfs:
+      - /tmp                   # seul espace inscriptible, en mémoire
+    cap_drop:
+      - ALL                    # aucune capacité noyau
+    security_opt:
+      - no-new-privileges:true # pas d'élévation de privilèges
+    init: true
+    restart: unless-stopped
+
+  # Base du frontal HTTPS (nginx sans privilèges, ports 8080 et 8443 dans le conteneur).
+  proxy:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    user: "${UID_HOTE:-1000}:${GID_HOTE:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:mode=1777   # la configuration y est générée au démarrage
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    volumes:
+      - ./proxy/site.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./proxy/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/sante-proxy"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s

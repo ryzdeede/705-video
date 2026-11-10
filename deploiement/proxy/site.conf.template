@@ -1,0 +1,55 @@
+# Frontal HTTPS de la vidéothèque (nginx).
+#
+# C'est le seul service exposé aux clients. Il chiffre les échanges avec le
+# navigateur et relaie les requêtes vers le site Flask (${AMONT_WEB}).
+# Les variables ${...} sont remplacées au démarrage du conteneur.
+
+# Limite les tentatives sur la page de connexion : 10 par minute et par adresse.
+limit_req_zone $binary_remote_addr zone=connexion:1m rate=10r/m;
+
+server {
+    listen 8080;
+    server_tokens off;
+
+    location = /sante-proxy {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Tout le reste est renvoyé vers HTTPS.
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 8443 ssl;
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/certs/videotheque.crt;
+    ssl_certificate_key /etc/nginx/certs/videotheque.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    client_max_body_size 64k;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # En-têtes transmis au site : adresse réelle du client et protocole d'origine.
+    # On écrase ce que le client aurait pu envoyer lui-même.
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Forwarded-Host  $http_host;
+    proxy_set_header X-Forwarded-For   $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout    30s;
+
+    location = /connexion {
+        limit_req zone=connexion burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass ${AMONT_WEB};
+    }
+
+    location / {
+        proxy_pass ${AMONT_WEB};
+    }
+}
