@@ -76,9 +76,12 @@ class ClientAPI:
     VERBES_REJOUABLES = ("GET", "PUT", "DELETE")
     STATUTS_PASSAGERS = (502, 503, 504)
 
-    def __init__(self, url_base, delai=4.0, essais=3, pause=0.2, session_http=None):
+    def __init__(self, url_base, delai=4.0, essais=3, pause=0.2, session_http=None,
+                 delai_connexion=1.5):
         self.url_base = url_base.rstrip("/")
-        self.delai = delai
+        # Deux délais : un court pour établir la connexion (machine éteinte ou
+        # pare-feu : inutile d'insister), un plus long pour attendre la réponse.
+        self.delai = (delai_connexion, delai)
         self.essais = essais
         self.pause = pause
         # Une session requests réutilise les connexions TCP vers l'API.

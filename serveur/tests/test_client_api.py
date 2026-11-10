@@ -83,7 +83,8 @@ def test_une_surcharge_passagere_est_rejouee_mais_pas_une_erreur_franche(client_
 def test_chaque_appel_a_un_delai_maximal(client_api, api):
     api.prevoir("GET", "/films", 200, {"films": []})
     client_api.requete("GET", "/films")
-    assert api.appels[0].delai == client_api.delai > 0
+    connexion, reponse = api.appels[0].delai
+    assert 0 < connexion <= reponse
 
 
 def test_les_entetes_portent_jeton_et_version(client_api, api):
