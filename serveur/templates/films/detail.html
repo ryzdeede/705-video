@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "macros.html" import affiche %}
+{% block titre %}{{ film.titre }}{% endblock %}
+
+{% block contenu %}
+{% set gestion = peut_gerer and not mode_degrade %}
+
+<p class="fil"><a href="{{ url_for('catalogue.liste') }}">Catalogue</a> / {{ film.titre }}</p>
+
+<article class="fiche">
+  {{ affiche(film) }}
+
+  <div class="fiche__corps">
+    <h1>{{ film.titre }} <span class="fiche__annee">({{ film.annee }})</span></h1>
+
+    <p class="fiche__meta">
+      {% if film.realisateur %}Réalisé par <strong>{{ film.realisateur|personne }}</strong>{% endif %}
+      {% if film.duree_min %}· {{ film.duree_min }} min{% endif %}
+    </p>
+
+    {% if film.genres %}
+    <p>{% for genre in film.genres %}<span class="etiquette">{{ genre }}</span> {% endfor %}</p>
+    {% endif %}
+
+    {% if film.synopsis %}<p class="fiche__synopsis">{{ film.synopsis }}</p>{% endif %}
+
+    {% if film.acteurs %}
+    <p><span class="discret">Avec</span>
+      {% for acteur in film.acteurs %}{{ acteur|personne }}{{ ", " if not loop.last }}{% endfor %}
+    </p>
+    {% endif %}
+
+    {% if gestion %}
+    <div class="actions">
+      <a class="bouton" href="{{ url_for('gestion.modifier_film', id_film=film.id) }}">Modifier</a>
+      <form method="post" action="{{ url_for('gestion.supprimer_film', id_film=film.id) }}"
+            data-confirmer="Supprimer définitivement « {{ film.titre }} » et ses exemplaires ?">
+        {{ champ_csrf() }}
+        <input type="hidden" name="version" value="{{ film.version }}">
+        <button class="bouton bouton--danger" type="submit">Supprimer</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</article>
+
+<section>
+  <div class="titre-section">
+    <h2>Exemplaires <span class="discret">({{ film.nb_exemplaires }})</span></h2>
+    {% if gestion %}
+    <a class="bouton" href="{{ url_for('gestion.nouvel_exemplaire', id_film=film.id) }}">Ajouter un exemplaire</a>
+    {% endif %}
+  </div>
+
+  {% if film.exemplaires %}
+  <div class="tableau-defilant">
+    <table class="tableau">
+      <thead>
+        <tr>
+          <th scope="col">Support</th>
+          <th scope="col">État</th>
+          {% if peut_gerer %}<th scope="col">Emplacement</th>{% endif %}
+          <th scope="col">Disponibilité</th>
+          {% if gestion %}<th scope="col"><span class="invisible">Actions</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for exemplaire in film.exemplaires %}
+        <tr>
+          <td><span class="etiquette">{{ exemplaire.support|support }}</span></td>
+          <td class="court">{{ exemplaire.etat|etat }}</td>
+          {% if peut_gerer %}
+          <td>
+            {{ exemplaire.emplacement }}
+            {% if exemplaire.note %}<br><span class="discret">{{ exemplaire.note }}</span>{% endif %}
+          </td>
+          {% endif %}
+          <td>
+            {% if exemplaire.disponible %}
+            <span class="pastille pastille--ok">Disponible</span>
+            {% else %}
+            <span class="pastille pastille--alerte">Prêté</span>
+            {% if exemplaire.pret %}
+            <br>à {{ exemplaire.pret.emprunteur }} depuis le {{ exemplaire.pret.date_pret|date_fr }}
+            {% if exemplaire.pret.retour_prevu %}
+            <br><span class="{{ 'retard' if exemplaire.pret.en_retard else 'discret' }}">
+              retour prévu le {{ exemplaire.pret.retour_prevu|date_fr }}{{ " (en retard)" if exemplaire.pret.en_retard }}
+            </span>
+            {% endif %}
+            {% endif %}
+            {% endif %}
+          </td>
+          {% if gestion %}
+          <td>
+            <div class="actions actions--ligne">
+              {% if not exemplaire.disponible %}
+              <form method="post" action="{{ url_for('gestion.rendre', id_film=film.id, id_exemplaire=exemplaire.id) }}">
+                {{ champ_csrf() }}
+                <button class="bouton bouton--principal" type="submit">Enregistrer le retour</button>
+              </form>
+              {% elif exemplaire.support != "numerique" %}
+              <a class="bouton bouton--principal"
+                 href="{{ url_for('gestion.preter', id_film=film.id, id_exemplaire=exemplaire.id) }}">Prêter</a>
+              {% endif %}
+              <a class="bouton"
+                 href="{{ url_for('gestion.modifier_exemplaire', id_film=film.id, id_exemplaire=exemplaire.id) }}">Modifier</a>
+              <form method="post"
+                    action="{{ url_for('gestion.supprimer_exemplaire', id_film=film.id, id_exemplaire=exemplaire.id) }}"
+                    data-confirmer="Supprimer cet exemplaire ({{ exemplaire.support|support }}) ?">
+                {{ champ_csrf() }}
+                <button class="bouton bouton--danger" type="submit">Supprimer</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vide">Ce film n'a pas encore d'exemplaire dans la vidéothèque.</p>
+  {% endif %}
+</section>
+
+{% if peut_gerer and film.modifie_par %}
+<p class="discret trace">
+  Dernière modification le {{ film.modifie_le|date_heure_fr }} par {{ film.modifie_par }}
+  · version {{ film.version }}
+</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titre %}Prêts en cours{% endblock %}
+
+{% block contenu %}
+<h1>Prêts en cours <span class="discret">({{ prets|length }})</span></h1>
+
+{% if prets %}
+<div class="tableau-defilant">
+  <table class="tableau">
+    <thead>
+      <tr>
+        <th scope="col">Film</th>
+        <th scope="col">Exemplaire</th>
+        <th scope="col">Emprunteur</th>
+        <th scope="col">Prêté le</th>
+        <th scope="col">Retour prévu</th>
+        <th scope="col"><span class="invisible">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ligne in prets %}
+      <tr>
+        <td>
+          <a href="{{ url_for('catalogue.detail', id_film=ligne.film.id) }}">{{ ligne.film.titre }}</a>
+          <span class="discret">({{ ligne.film.annee }})</span>
+        </td>
+        <td><span class="etiquette">{{ ligne.exemplaire.support|support }}</span> {{ ligne.exemplaire.emplacement }}</td>
+        <td>{{ ligne.pret.emprunteur }}</td>
+        <td>{{ ligne.pret.date_pret|date_fr }}</td>
+        <td>
+          {% if ligne.pret.retour_prevu %}
+          {{ ligne.pret.retour_prevu|date_fr }}
+          {% if ligne.pret.en_retard %}<span class="pastille pastille--danger">En retard</span>{% endif %}
+          {% else %}<span class="discret">non précisé</span>{% endif %}
+        </td>
+        <td>
+          <form method="post"
+                action="{{ url_for('gestion.rendre', id_film=ligne.film.id, id_exemplaire=ligne.exemplaire.id) }}">
+            {{ champ_csrf() }}
+            <input type="hidden" name="depuis" value="prets">
+            <button class="bouton bouton--principal" type="submit">Enregistrer le retour</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="vide">Aucun exemplaire n'est sorti : tout est sur les étagères.</p>
+{% endif %}
+{% endblock %}

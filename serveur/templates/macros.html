@@ -1,0 +1,86 @@
+{# Morceaux de page réutilisés par plusieurs gabarits. #}
+
+{# Un champ de formulaire avec son libellé et, s'il y en a une, l'erreur renvoyée par l'API. #}
+{% macro champ(nom, libelle, valeur="", type="text", erreurs={}, cle_erreur=None, aide=None) %}
+{% set erreur = erreurs.get(cle_erreur or nom) %}
+<div class="champ{% if erreur %} champ--erreur{% endif %}">
+  <label for="{{ nom }}">{{ libelle }}{% if kwargs.get('required') %} <span class="champ__requis" title="obligatoire">*</span>{% endif %}</label>
+  <input type="{{ type }}" id="{{ nom }}" name="{{ nom }}"
+         value="{{ valeur if valeur is not none else '' }}"
+         {% if erreur %}aria-invalid="true" aria-describedby="{{ nom }}-erreur"{% endif %}
+         {{ kwargs|xmlattr }}>
+  {% if aide %}<p class="champ__aide">{{ aide }}</p>{% endif %}
+  {% if erreur %}<p class="champ__erreur" id="{{ nom }}-erreur">{{ erreur }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Une liste déroulante. options : dictionnaire code -> libellé. #}
+{% macro choix(nom, libelle, options, valeur="", erreurs={}, vide=None) %}
+{% set erreur = erreurs.get(nom) %}
+<div class="champ{% if erreur %} champ--erreur{% endif %}">
+  <label for="{{ nom }}">{{ libelle }}</label>
+  <select id="{{ nom }}" name="{{ nom }}" {% if erreur %}aria-invalid="true"{% endif %}>
+    {% if vide is not none %}<option value="">{{ vide }}</option>{% endif %}
+    {% for code, texte in options.items() %}
+    <option value="{{ code }}" {% if code == valeur %}selected{% endif %}>{{ texte }}</option>
+    {% endfor %}
+  </select>
+  {% if erreur %}<p class="champ__erreur">{{ erreur }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Message d'erreur général d'un formulaire. Les erreurs déjà affichées sous un
+   champ (liste « affiches ») ne sont pas répétées ; les autres sont détaillées ici. #}
+{% macro resume_erreurs(message, erreurs, affiches=[]) %}
+{% if message or erreurs %}
+<div class="message message--erreur" role="alert">
+  <p>{{ message or "Les données saisies sont invalides." }}</p>
+  {% set autres = erreurs.items()|rejectattr(0, "in", affiches)|list %}
+  {% if autres %}
+  <ul>
+    {% for cle, texte in autres %}<li><code>{{ cle }}</code> : {{ texte }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# L'affiche d'un film, ou à défaut un aplat de couleur avec l'initiale du titre. #}
+{% macro affiche(film) %}
+<div class="affiche teinte-{{ film.id|teinte }}">
+  {% if film.affiche_url %}
+  <img src="{{ film.affiche_url }}" alt="Affiche de {{ film.titre }}" loading="lazy">
+  {% else %}
+  <span class="affiche__initiale" aria-hidden="true">{{ film.titre|initiale }}</span>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro etat_disponibilite(film) %}
+{% if film.nb_exemplaires == 0 %}
+<span class="pastille pastille--neutre">Aucun exemplaire</span>
+{% elif film.nb_disponibles > 0 %}
+<span class="pastille pastille--ok">Disponible</span>
+{% else %}
+<span class="pastille pastille--alerte">Tout est prêté</span>
+{% endif %}
+{% endmacro %}
+
+{# La vignette d'un film dans une grille. #}
+{% macro carte(film) %}
+<article class="carte">
+  <a class="carte__lien" href="{{ url_for('catalogue.detail', id_film=film.id) }}">
+    {{ affiche(film) }}
+    <h3 class="carte__titre">{{ film.titre }}</h3>
+  </a>
+  <p class="carte__infos">
+    {{ film.annee }}{% if film.realisateur %} · {{ film.realisateur|personne }}{% endif %}
+  </p>
+  <p class="carte__etiquettes">
+    {% for code in film.exemplaires|map(attribute='support')|unique %}
+    <span class="etiquette">{{ code|support }}</span>
+    {% endfor %}
+    {{ etat_disponibilite(film) }}
+  </p>
+</article>
+{% endmacro %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "macros.html" import carte %}
+{% block titre %}Catalogue{% endblock %}
+
+{% block contenu %}
+<div class="titre-page">
+  <h1>Catalogue</h1>
+  {% if peut_gerer and not mode_degrade %}
+  <a class="bouton bouton--principal" href="{{ url_for('gestion.nouveau_film') }}">Ajouter un film</a>
+  {% endif %}
+</div>
+
+<form class="filtres" method="get" action="{{ url_for('catalogue.liste') }}" role="search">
+  <fieldset {% if mode_degrade %}disabled{% endif %}>
+    <legend class="invisible">Rechercher et filtrer</legend>
+    <div class="champ champ--large">
+      <label for="q">Recherche</label>
+      <input type="search" id="q" name="q" value="{{ filtres.q }}" placeholder="Titre, réalisateur, acteur…">
+    </div>
+    <div class="champ">
+      <label for="genre">Genre</label>
+      <select id="genre" name="genre">
+        <option value="">Tous</option>
+        {% for genre in genres %}
+        <option value="{{ genre }}" {% if genre == filtres.genre %}selected{% endif %}>{{ genre|capitalize }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="champ">
+      <label for="support">Support</label>
+      <select id="support" name="support">
+        <option value="">Tous</option>
+        {% for code, texte in SUPPORTS.items() %}
+        <option value="{{ code }}" {% if code == filtres.support %}selected{% endif %}>{{ texte }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="champ">
+      <label for="tri">Tri</label>
+      <select id="tri" name="tri">
+        {% for code, texte in [("titre", "Titre"), ("-annee", "Plus récents"), ("annee", "Plus anciens"), ("recent", "Derniers ajouts")] %}
+        <option value="{{ code }}" {% if code == filtres.tri %}selected{% endif %}>{{ texte }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <label class="case">
+      <input type="checkbox" name="disponible" value="1" {% if filtres.disponible %}checked{% endif %}>
+      Disponibles seulement
+    </label>
+    <div class="filtres__actions">
+      <button class="bouton bouton--principal" type="submit">Filtrer</button>
+      {% if filtres %}<a class="bouton" href="{{ url_for('catalogue.liste') }}">Tout afficher</a>{% endif %}
+    </div>
+  </fieldset>
+</form>
+
+<p class="compteur" role="status">
+  {{ total }} film{{ "s" if total > 1 }}{% if filtres %} pour ces critères{% endif %}
+</p>
+
+{% if films %}
+<div class="grille">
+  {% for film in films %}{{ carte(film) }}{% endfor %}
+</div>
+{% else %}
+<p class="vide">Aucun film ne correspond.</p>
+{% endif %}
+{% endblock %}

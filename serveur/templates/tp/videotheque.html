@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titre %}Test : gabarit Jinja et fichier JSON{% endblock %}
+
+{% block contenu %}
+<p class="fil"><a href="{{ url_for('tp.sommaire') }}">Pages de test</a> / fichier JSON</p>
+<h1>Gabarit Jinja alimenté par un fichier JSON</h1>
+<p>
+  Le fichier <code>donnees_tp/video.json</code> est lu par Python, puis parcouru par les
+  boucles du gabarit.
+</p>
+
+<div class="tableau-defilant">
+  <table class="tableau">
+    <thead>
+      <tr><th scope="col">Titre</th><th scope="col">Année</th><th scope="col">Réalisateur</th><th scope="col">Acteurs</th></tr>
+    </thead>
+    <tbody>
+      {% for film in films %}
+      <tr>
+        <td>{{ film["titre"] }}</td>
+        <td>{{ film["année"] }}</td>
+        <td>{{ film["réalisateur"]["prénom"] }} {{ film["réalisateur"]["nom"] }}</td>
+        <td>
+          {% for acteur in film["acteurs"] %}
+          {{ acteur["prénom"] }} {{ acteur["nom"] }}{{ ", " if not loop.last }}
+          {% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

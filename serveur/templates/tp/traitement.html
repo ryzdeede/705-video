@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titre %}Test : traitement du formulaire{% endblock %}
+
+{% block contenu %}
+<p class="fil"><a href="{{ url_for('tp.sommaire') }}">Pages de test</a> / traitement</p>
+<h1>Traitement du formulaire</h1>
+
+{% if prenom or nom %}
+<p>Bonjour <strong>{{ prenom }} {{ nom }}</strong>.</p>
+{% else %}
+<p>Vous n'avez pas indiqué votre nom.</p>
+{% endif %}
+
+{% if film %}
+<p>Votre film préféré est <em>{{ film }}</em>.</p>
+{% else %}
+<p>Vous n'avez pas indiqué de film préféré.</p>
+{% endif %}
+
+<p><a class="bouton" href="{{ url_for('tp.formulaire') }}">Recommencer</a></p>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import carte %}
+
+{% block contenu %}
+<section class="vitrine">
+  <h1>Toute la collection, du Blu-ray de l'étagère au fichier du NAS</h1>
+  <p>Retrouvez un film, voyez sur quel support il existe et s'il est disponible.</p>
+  <form class="recherche" method="get" action="{{ url_for('catalogue.liste') }}" role="search">
+    <label class="invisible" for="q">Rechercher un film</label>
+    <input type="search" id="q" name="q" placeholder="Titre, réalisateur, acteur…"
+           {% if mode_degrade %}disabled{% endif %}>
+    <button class="bouton bouton--principal" type="submit" {% if mode_degrade %}disabled{% endif %}>Rechercher</button>
+  </form>
+</section>
+
+<section aria-label="La vidéothèque en chiffres">
+  <dl class="chiffres">
+    <div class="chiffre"><dt>Films</dt><dd>{{ statistiques.films }}</dd></div>
+    <div class="chiffre"><dt>Supports physiques</dt><dd>{{ statistiques.physiques }}</dd></div>
+    <div class="chiffre"><dt>Fichiers numériques</dt><dd>{{ statistiques.numeriques }}</dd></div>
+    <div class="chiffre"><dt>Prêts en cours</dt><dd>{{ statistiques.prets }}</dd></div>
+  </dl>
+</section>
+
+<section>
+  <div class="titre-section">
+    <h2>Derniers ajouts</h2>
+    <a href="{{ url_for('catalogue.liste') }}">Tout le catalogue</a>
+  </div>
+  {% if recents %}
+  <div class="grille">
+    {% for film in recents %}{{ carte(film) }}{% endfor %}
+  </div>
+  {% else %}
+  <p class="vide">
+    La vidéothèque est vide.
+    {% if peut_gerer %}<a href="{{ url_for('gestion.nouveau_film') }}">Ajouter un premier film</a>.{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

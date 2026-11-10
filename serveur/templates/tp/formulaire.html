@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}Test : formulaire{% endblock %}
+
+{% block contenu %}
+<p class="fil"><a href="{{ url_for('tp.sommaire') }}">Pages de test</a> / formulaire</p>
+<h1>Un formulaire</h1>
+<p>Les valeurs saisies sont envoyées en POST et affichées par une page calculée avec Jinja.</p>
+
+<form class="formulaire formulaire--etroit" method="post" action="{{ url_for('tp.traitement') }}">
+  {{ champ_csrf() }}
+  <div class="champ">
+    <label for="prenom">Prénom</label>
+    <input type="text" id="prenom" name="prenom" maxlength="50">
+  </div>
+  <div class="champ">
+    <label for="nom">Nom</label>
+    <input type="text" id="nom" name="nom" maxlength="50">
+  </div>
+  <div class="champ">
+    <label for="film">Film préféré</label>
+    <input type="text" id="film" name="film" maxlength="100">
+  </div>
+  <button class="bouton bouton--principal" type="submit">Envoyer</button>
+</form>
+{% endblock %}

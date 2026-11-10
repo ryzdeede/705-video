@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titre %}Service momentanément indisponible{% endblock %}
+
+{% block contenu %}
+<div class="carton carton--centre">
+  <p class="code-erreur" aria-hidden="true">503</p>
+  <h1>Le service de données ne répond pas</h1>
+  <p>
+    Le site fonctionne, mais il n'arrive pas à joindre le service qui gère les données
+    de la vidéothèque. Ce n'est pas de votre fait.
+  </p>
+  {% if incertain %}
+  <p class="message message--alerte">
+    Votre dernière opération a peut-être été enregistrée avant la coupure :
+    vérifiez-le avant de la recommencer.
+  </p>
+  {% endif %}
+  <div class="actions actions--centre">
+    <a class="bouton bouton--principal" href="{{ url_for('catalogue.liste') }}">Réessayer</a>
+  </div>
+</div>
+{% endblock %}

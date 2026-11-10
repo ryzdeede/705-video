@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros.html" import champ, choix, resume_erreurs %}
+{% block titre %}Comptes{% endblock %}
+
+{% block contenu %}
+<h1>Comptes</h1>
+
+<div class="tableau-defilant">
+  <table class="tableau">
+    <thead>
+      <tr>
+        <th scope="col">Identifiant</th>
+        <th scope="col">Rôle</th>
+        <th scope="col">Créé le</th>
+        <th scope="col"><span class="invisible">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for compte in comptes %}
+      <tr>
+        <td>{{ compte.identifiant }}</td>
+        <td><span class="etiquette">{{ compte.role }}</span></td>
+        <td>{{ compte.cree_le|date_fr }}</td>
+        <td>
+          {% if compte.identifiant != utilisateur.identifiant %}
+          <form method="post" action="{{ url_for('admin.supprimer_utilisateur', identifiant=compte.identifiant) }}"
+                data-confirmer="Supprimer le compte « {{ compte.identifiant }} » ?">
+            {{ champ_csrf() }}
+            <button class="bouton bouton--danger" type="submit">Supprimer</button>
+          </form>
+          {% else %}<span class="discret">votre compte</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Créer un compte</h2>
+{{ resume_erreurs(message, erreurs, ["identifiant", "mot_de_passe", "role"]) }}
+<form class="formulaire formulaire--etroit" method="post" action="{{ url_for('admin.utilisateurs') }}" novalidate>
+  {{ champ_csrf() }}
+  {{ champ("identifiant", "Identifiant", saisie.identifiant, erreurs=erreurs, required=true,
+           autocomplete="off", autocapitalize="none", aide="3 à 30 caractères : a-z, 0-9, point, tiret, souligné") }}
+  {{ champ("mot_de_passe", "Mot de passe", "", type="password", erreurs=erreurs, required=true,
+           autocomplete="new-password", aide="10 caractères au minimum") }}
+  {{ choix("role", "Rôle", {"gestionnaire": "Gestionnaire (films et prêts)", "admin": "Administrateur (et les comptes)"},
+           saisie.role or "gestionnaire", erreurs=erreurs) }}
+  <button class="bouton bouton--principal" type="submit">Créer le compte</button>
+</form>
+{% endblock %}

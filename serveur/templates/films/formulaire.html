@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import champ, resume_erreurs %}
+{% block titre %}{{ "Ajouter un film" if creation else "Modifier " ~ (film.titre or "le film") }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ "Ajouter un film" if creation else "Modifier le film" }}</h1>
+
+{% if conflit %}
+{# Quelqu'un a enregistré une autre version pendant que ce formulaire était ouvert. #}
+<div class="message message--alerte" role="alert">
+  <p>
+    <strong>Ce film a été modifié entre-temps</strong>
+    {% if conflit.modifie_par %}par {{ conflit.modifie_par }}{% endif %}
+    le {{ conflit.modifie_le|date_heure_fr }}. Rien n'a été écrasé.
+  </p>
+  {% if differences %}
+  <div class="tableau-defilant">
+    <table class="tableau tableau--compact">
+      <thead>
+        <tr><th scope="col">Champ</th><th scope="col">Version actuelle</th><th scope="col">Votre saisie</th></tr>
+      </thead>
+      <tbody>
+        {% for nom, actuel, saisie in differences %}
+        <tr><th scope="row">{{ nom }}</th><td>{{ actuel or "—" }}</td><td>{{ saisie or "—" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Votre saisie est identique à la version actuelle.</p>
+  {% endif %}
+  <p>
+    Votre saisie est reprise ci-dessous. Enregistrez pour remplacer la version actuelle, ou
+    <a href="{{ url_for('catalogue.detail', id_film=id_film) }}">abandonnez votre saisie</a>.
+  </p>
+</div>
+{% endif %}
+
+{% if doublon %}
+<p class="message message--erreur" role="alert">
+  {{ message }} <a href="{{ url_for('catalogue.detail', id_film=doublon) }}">Voir la fiche existante</a>.
+</p>
+{% else %}
+{{ resume_erreurs(message, erreurs, ["titre", "annee", "realisateur.nom", "realisateur.prenom", "genres", "duree_min", "synopsis", "affiche_url"]) }}
+{% endif %}
+
+<form class="formulaire" method="post" novalidate
+      action="{{ url_for('gestion.nouveau_film') if creation else url_for('gestion.modifier_film', id_film=id_film) }}">
+  {{ champ_csrf() }}
+  {% if creation %}
+  <input type="hidden" name="cle_idempotence" value="{{ cle }}">
+  {% else %}
+  {# La version lue à l'ouverture du formulaire : l'API refusera si elle a changé. #}
+  <input type="hidden" name="version" value="{{ version }}">
+  {% endif %}
+
+  <div class="formulaire__ligne">
+    {{ champ("titre", "Titre", film.titre, erreurs=erreurs, required=true, maxlength=200) }}
+    {{ champ("annee", "Année", film.annee, type="number", erreurs=erreurs, required=true, min=1888, max=2100) }}
+  </div>
+
+  <fieldset>
+    <legend>Réalisateur</legend>
+    <div class="formulaire__ligne">
+      {{ champ("realisateur_prenom", "Prénom", film.realisateur.prenom if film.realisateur else "", erreurs=erreurs, cle_erreur="realisateur.prenom", maxlength=100) }}
+      {{ champ("realisateur_nom", "Nom", film.realisateur.nom if film.realisateur else "", erreurs=erreurs, cle_erreur="realisateur.nom", maxlength=100) }}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Acteurs</legend>
+    <div id="acteurs">
+      {% for acteur in (film.acteurs or []) + [{}, {}] %}
+      <div class="formulaire__ligne acteur">
+        <input type="text" name="acteur_prenom" value="{{ acteur.prenom }}" placeholder="Prénom"
+               aria-label="Prénom de l'acteur {{ loop.index }}" maxlength="100">
+        <input type="text" name="acteur_nom" value="{{ acteur.nom }}" placeholder="Nom"
+               aria-label="Nom de l'acteur {{ loop.index }}" maxlength="100">
+      </div>
+      {% endfor %}
+    </div>
+    <template id="modele-acteur">
+      <div class="formulaire__ligne acteur">
+        <input type="text" name="acteur_prenom" placeholder="Prénom" aria-label="Prénom de l'acteur" maxlength="100">
+        <input type="text" name="acteur_nom" placeholder="Nom" aria-label="Nom de l'acteur" maxlength="100">
+      </div>
+    </template>
+    <button class="bouton" type="button" id="ajouter-acteur" hidden>Ajouter un acteur</button>
+  </fieldset>
+
+  <div class="formulaire__ligne">
+    {{ champ("genres", "Genres", (film.genres or [])|join(", "), erreurs=erreurs, aide="Séparés par des virgules : policier, drame") }}
+    {{ champ("duree_min", "Durée (minutes)", film.duree_min, type="number", erreurs=erreurs, min=1, max=1000) }}
+  </div>
+
+  <div class="champ{% if erreurs.get('synopsis') %} champ--erreur{% endif %}">
+    <label for="synopsis">Synopsis</label>
+    <textarea id="synopsis" name="synopsis" rows="4" maxlength="2000">{{ film.synopsis }}</textarea>
+    {% if erreurs.get('synopsis') %}<p class="champ__erreur">{{ erreurs.get('synopsis') }}</p>{% endif %}
+  </div>
+
+  {{ champ("affiche_url", "Adresse de l'affiche", film.affiche_url, type="url", erreurs=erreurs, aide="Facultatif. Une adresse http(s) d'image.", maxlength=500) }}
+
+  <div class="actions">
+    <button class="bouton bouton--principal" type="submit">
+      {{ "Ajouter le film" if creation else ("Remplacer par ma saisie" if conflit else "Enregistrer") }}
+    </button>
+    <a class="bouton" href="{{ url_for('catalogue.liste') if creation else url_for('catalogue.detail', id_film=id_film) }}">Annuler</a>
+  </div>
+</form>
+{% endblock %}

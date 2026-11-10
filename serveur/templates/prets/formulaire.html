@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import champ, resume_erreurs %}
+{% block titre %}Prêter · {{ film.titre }}{% endblock %}
+
+{% block contenu %}
+<p class="fil">
+  <a href="{{ url_for('catalogue.liste') }}">Catalogue</a> /
+  <a href="{{ url_for('catalogue.detail', id_film=film.id) }}">{{ film.titre }}</a> / prêt
+</p>
+<h1>Prêter un exemplaire</h1>
+<p>
+  <strong>{{ film.titre }}</strong> ({{ film.annee }}) ·
+  <span class="etiquette">{{ exemplaire.support|support }}</span> · {{ exemplaire.emplacement }}
+</p>
+
+{{ resume_erreurs(message, erreurs, ["emprunteur", "retour_prevu"]) }}
+
+<form class="formulaire formulaire--etroit" method="post" novalidate
+      action="{{ url_for('gestion.preter', id_film=film.id, id_exemplaire=exemplaire.id) }}">
+  {{ champ_csrf() }}
+  {{ champ("emprunteur", "Emprunteur", pret.emprunteur, erreurs=erreurs, required=true, maxlength=100, autocomplete="off") }}
+  {{ champ("retour_prevu", "Retour prévu le", pret.retour_prevu, type="date", erreurs=erreurs, min=aujourd_hui) }}
+
+  <div class="actions">
+    <button class="bouton bouton--principal" type="submit">Enregistrer le prêt</button>
+    <a class="bouton" href="{{ url_for('catalogue.detail', id_film=film.id) }}">Annuler</a>
+  </div>
+</form>
+{% endblock %}

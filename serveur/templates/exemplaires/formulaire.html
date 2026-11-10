@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import champ, choix, resume_erreurs %}
+{% block titre %}{{ "Ajouter" if creation else "Modifier" }} un exemplaire · {{ film.titre }}{% endblock %}
+
+{% block contenu %}
+<p class="fil">
+  <a href="{{ url_for('catalogue.liste') }}">Catalogue</a> /
+  <a href="{{ url_for('catalogue.detail', id_film=film.id) }}">{{ film.titre }}</a> / exemplaire
+</p>
+<h1>{{ "Ajouter un exemplaire" if creation else "Modifier l'exemplaire" }}</h1>
+<p class="discret">
+  Un exemplaire est une copie concrète du film : un disque rangé quelque part, ou un fichier.
+</p>
+
+{{ resume_erreurs(message, erreurs, ["support", "etat", "emplacement", "note"]) }}
+
+<form class="formulaire" method="post" novalidate
+      action="{{ url_for('gestion.nouvel_exemplaire', id_film=film.id) if creation
+                 else url_for('gestion.modifier_exemplaire', id_film=film.id, id_exemplaire=exemplaire.id) }}">
+  {{ champ_csrf() }}
+  {% if creation %}<input type="hidden" name="cle_idempotence" value="{{ cle }}">{% endif %}
+
+  <div class="formulaire__ligne">
+    {{ choix("support", "Support", SUPPORTS, exemplaire.support, erreurs=erreurs, vide="Choisir…") }}
+    {{ choix("etat", "État", ETATS, exemplaire.etat, erreurs=erreurs) }}
+  </div>
+  {{ champ("emplacement", "Emplacement", exemplaire.emplacement, erreurs=erreurs, required=true, maxlength=200,
+           aide="Pour un disque : l'étagère. Pour un fichier : son chemin, par exemple /nas/films/ran.mkv") }}
+  {{ champ("note", "Note", exemplaire.note, erreurs=erreurs, maxlength=300, aide="Facultatif : édition collector, sous-titres…") }}
+
+  <div class="actions">
+    <button class="bouton bouton--principal" type="submit">{{ "Ajouter l'exemplaire" if creation else "Enregistrer" }}</button>
+    <a class="bouton" href="{{ url_for('catalogue.detail', id_film=film.id) }}">Annuler</a>
+  </div>
+</form>
+{% endblock %}

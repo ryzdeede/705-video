@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titre %}Pages de test du conteneur{% endblock %}
+
+{% block contenu %}
+<h1>Pages de test du conteneur</h1>
+<p>
+  Les trois pages demandées par le sujet pour valider l'image Docker
+  (Python 3, Flask, arborescence d'une application, code dans un volume partagé avec l'hôte).
+</p>
+<ol class="liste-tp">
+  <li><a href="{{ url_for('tp.simple') }}">Une page HTML simple</a></li>
+  <li><a href="{{ url_for('tp.formulaire') }}">Un formulaire</a>, traité par une page en Python + Jinja</li>
+  <li><a href="{{ url_for('tp.videotheque') }}">Un gabarit Jinja</a> alimenté par un fichier JSON</li>
+</ol>
+{% endblock %}

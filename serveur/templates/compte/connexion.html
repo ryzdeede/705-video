@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titre %}Connexion{% endblock %}
+
+{% block contenu %}
+<div class="carton">
+  <h1>Connexion</h1>
+  <p class="discret">Le catalogue se consulte librement. La connexion sert à gérer les films et les prêts.</p>
+
+  {% if message %}<p class="message message--erreur" role="alert">{{ message }}</p>{% endif %}
+
+  <form class="formulaire" method="post" action="{{ url_for('compte.connexion') }}">
+    {{ champ_csrf() }}
+    {% if suivant %}<input type="hidden" name="suivant" value="{{ suivant }}">{% endif %}
+    <div class="champ">
+      <label for="identifiant">Identifiant</label>
+      <input type="text" id="identifiant" name="identifiant" value="{{ identifiant }}"
+             autocomplete="username" autocapitalize="none" required autofocus>
+    </div>
+    <div class="champ">
+      <label for="mot_de_passe">Mot de passe</label>
+      <input type="password" id="mot_de_passe" name="mot_de_passe" autocomplete="current-password" required>
+    </div>
+    <button class="bouton bouton--principal bouton--large" type="submit">Se connecter</button>
+  </form>
+</div>
+{% endblock %}

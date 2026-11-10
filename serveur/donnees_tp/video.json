@@ -1,0 +1,32 @@
+{
+  "films": [
+    {
+      "titre": "Pulp Fiction",
+      "année": 1994,
+      "réalisateur": {"nom": "Tarantino", "prénom": "Quentin"},
+      "acteurs": [
+        {"nom": "Travolta", "prénom": "John"},
+        {"nom": "Thurman", "prénom": "Uma"},
+        {"nom": "Jackson", "prénom": "Samuel L."}
+      ]
+    },
+    {
+      "titre": "Ran",
+      "année": 1985,
+      "réalisateur": {"nom": "Kurosawa", "prénom": "Akira"},
+      "acteurs": [
+        {"nom": "Nakadai", "prénom": "Tatsuya"},
+        {"nom": "Harada", "prénom": "Mieko"}
+      ]
+    },
+    {
+      "titre": "Les Demoiselles de Rochefort",
+      "année": 1967,
+      "réalisateur": {"nom": "Demy", "prénom": "Jacques"},
+      "acteurs": [
+        {"nom": "Deneuve", "prénom": "Catherine"},
+        {"nom": "Dorléac", "prénom": "Françoise"}
+      ]
+    }
+  ]
+}

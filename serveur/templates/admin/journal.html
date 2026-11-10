@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titre %}Journal des opérations{% endblock %}
+
+{% block contenu %}
+<h1>Journal des opérations</h1>
+<p class="discret">
+  Chaque écriture faite par l'API, de la plus récente à la plus ancienne. La référence
+  de requête est la même dans les journaux du site et de l'API.
+</p>
+
+{% if operations %}
+<div class="tableau-defilant">
+  <table class="tableau tableau--compact">
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Utilisateur</th>
+        <th scope="col">Opération</th>
+        <th scope="col">Ressource</th>
+        <th scope="col">Détails</th>
+        <th scope="col">Requête</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for operation in operations %}
+      <tr>
+        <td>{{ operation.date|date_heure_fr }}</td>
+        <td>{{ operation.utilisateur or "—" }}</td>
+        <td><span class="etiquette">{{ operation.operation }}</span></td>
+        <td><code>{{ operation.ressource }}</code></td>
+        <td>
+          {% for cle, valeur in operation.items()
+             if cle not in ("date", "utilisateur", "operation", "ressource", "id_requete") %}
+          {{ cle }} : {{ valeur }}{{ ", " if not loop.last }}
+          {% endfor %}
+        </td>
+        <td><code>{{ (operation.id_requete or "")[:8] }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="vide">Aucune opération enregistrée.</p>
+{% endif %}
+{% endblock %}
