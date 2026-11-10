@@ -1,0 +1,19 @@
+# Tests unitaires de ce tiers, relancés à chaque envoi sur GitHub.
+# (Ce fichier est actif quand ce dossier est la racine de son propre dépôt.)
+
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unitaires:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest

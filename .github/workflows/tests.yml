@@ -1,0 +1,63 @@
+# Intégration continue : à chaque envoi sur GitHub, tout est revérifié.
+#
+#   unitaires     les tests de chaque tiers, isolément
+#   bout-en-bout  les deux tiers lancés ensemble (conflits, pannes, concurrence)
+#   docker        le déploiement réel : image, conteneurs, test de fumée, cloisonnement
+
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unitaires:
+    name: Tests unitaires (${{ matrix.tiers }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tiers: [API, serveur]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+        working-directory: ${{ matrix.tiers }}
+      - run: python -m pytest
+        working-directory: ${{ matrix.tiers }}
+
+  bout-en-bout:
+    name: Tests de bout en bout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r API/requirements.txt
+      - run: python -m pytest tests_integration -q -p no:cacheprovider
+
+  docker:
+    name: Déploiement Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Déploiement sur une machine (image, tests dans les conteneurs, fumée, cloisonnement)
+        run: make demarrer
+      - name: Jeu de démonstration chargé par l'API
+        run: make demo
+      - name: Même pile derrière le frontal HTTPS
+        run: make demarrer-https
+      - name: Journaux des conteneurs en cas d'échec
+        if: failure()
+        run: cd deploiement && docker compose --profile https logs --tail 80
+      - run: make arreter
+        if: always()
