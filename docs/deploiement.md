@@ -29,11 +29,11 @@ docker compose version
 ## Sur une machine
 
 ```bash
-git clone https://github.com/ryzdeede/705v2.git
+git clone https://github.com/ryzdeede/705-video.git
 ```
 
 ```bash
-cd 705v2
+cd 705-video
 ```
 
 ```bash
@@ -42,7 +42,7 @@ make demarrer
 
 Le dépôt étant privé, `git clone` demande une authentification : un jeton
 d'accès personnel GitHub, ou une clé SSH déclarée sur GitHub. On peut aussi
-copier le dossier depuis son poste (`scp -r 705v2 etudiant@<machine>:`).
+copier le dossier depuis son poste (`scp -r 705-video etudiant@<machine>:`).
 
 `make demarrer` enchaîne :
 

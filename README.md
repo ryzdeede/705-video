@@ -4,7 +4,7 @@ Projet RT0705 « Programmation des applications en réseau » (M1 Réseaux et
 Télécoms, URCA) : gestion d'une vidéothèque par une application répartie en
 trois tiers, déployée dans des conteneurs Docker.
 
-![Tests](https://github.com/ryzdeede/705v2/actions/workflows/tests.yml/badge.svg)
+![Tests](https://github.com/ryzdeede/705-video/actions/workflows/tests.yml/badge.svg)
 
 ```mermaid
 flowchart LR
@@ -60,11 +60,11 @@ cours sur les applications réparties :
 Il faut Docker (avec `docker compose`) et `make`.
 
 ```bash
-git clone https://github.com/ryzdeede/705v2.git
+git clone https://github.com/ryzdeede/705-video.git
 ```
 
 ```bash
-cd 705v2
+cd 705-video
 ```
 
 ```bash
