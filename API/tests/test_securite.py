@@ -1,11 +1,16 @@
 """Tests de sécurité de l'API : authentification, rôles, données masquées, comptes."""
 
-import json
-import os
-
 import pytest
+from pymongo.errors import ServerSelectionTimeoutError
 
-from conftest import BASE, MOT_DE_PASSE_ADMIN, MOT_DE_PASSE_GESTION, connecter, film_exemple
+from conftest import (
+    BASE,
+    MOT_DE_PASSE_ADMIN,
+    MOT_DE_PASSE_GESTION,
+    config_de_test,
+    connecter,
+    film_exemple,
+)
 from videotheque_api import creer_app
 
 # --------------------------------------------------------------- connexion
@@ -85,19 +90,16 @@ def test_jeton_expire_est_refuse(app, client, admin):
     assert client.get(f"{BASE}/utilisateurs", headers=admin).status_code == 401
 
 
-def test_jeton_signe_avec_une_autre_cle_est_refuse(client, tmp_path):
-    autre_api = creer_app({
-        "TESTING": True, "REPERTOIRE_DONNEES": str(tmp_path / "autre"),
-        "CLE_JETONS": "une-autre-cle-" + "y" * 32, "METHODE_HACHAGE": "pbkdf2:sha256:1000",
-        "ADMIN_IDENTIFIANT": "admin", "ADMIN_MOT_DE_PASSE": MOT_DE_PASSE_ADMIN,
-    })
+def test_jeton_signe_avec_une_autre_cle_est_refuse(client, client_mongo):
+    # Même base, mêmes comptes : seule la clé de signature diffère.
+    autre_api = creer_app(config_de_test(client_mongo, CLE_JETONS="une-autre-cle-" + "y" * 32))
     jeton_etranger = connecter(autre_api.test_client(), "admin", MOT_DE_PASSE_ADMIN)
     assert client.get(f"{BASE}/utilisateurs", headers=jeton_etranger).status_code == 401
 
 
-def test_l_api_refuse_de_demarrer_sans_cle(tmp_path):
+def test_l_api_refuse_de_demarrer_sans_cle(client_mongo):
     with pytest.raises(RuntimeError):
-        creer_app({"REPERTOIRE_DONNEES": str(tmp_path), "CLE_JETONS": "trop-courte"})
+        creer_app(config_de_test(client_mongo, CLE_JETONS="trop-courte"))
 
 
 # ------------------------------------------------------------------- rôles
@@ -197,28 +199,37 @@ def test_il_reste_toujours_un_administrateur(client, admin):
     assert reponse.get_json()["erreur"]["code"] == "dernier_admin"
 
 
-def test_les_mots_de_passe_ne_sont_jamais_stockes_ni_renvoyes_en_clair(app, client, admin, gestionnaire):
-    chemin = os.path.join(app.config["REPERTOIRE_DONNEES"], "utilisateurs.json")
-    with open(chemin, encoding="utf-8") as fichier:
-        contenu = fichier.read()
+def test_les_mots_de_passe_ne_sont_jamais_stockes_ni_renvoyes_en_clair(base, client, admin, gestionnaire):
+    comptes = list(base.utilisateurs.find())
+    assert {compte["_id"] for compte in comptes} == {"admin", "alice"}
+    contenu = repr(comptes)
     assert MOT_DE_PASSE_ADMIN not in contenu and MOT_DE_PASSE_GESTION not in contenu
-    assert all(compte["hachage"] for compte in json.loads(contenu)["utilisateurs"])
+    assert all(compte["hachage"].startswith("pbkdf2:") for compte in comptes)
 
     assert "hachage" not in client.get(f"{BASE}/utilisateurs", headers=admin).get_data(as_text=True)
 
 
-def test_le_fichier_des_comptes_n_est_lisible_que_par_son_proprietaire(app, admin):
-    chemin = os.path.join(app.config["REPERTOIRE_DONNEES"], "utilisateurs.json")
-    assert os.stat(chemin).st_mode & 0o077 == 0
-
-
-def test_une_erreur_interne_ne_divulgue_rien(app, client, monkeypatch):
-    def panne():
+def test_une_erreur_interne_ne_divulgue_rien(client, monkeypatch):
+    def panne(nom):
         raise RuntimeError("détail interne à ne pas montrer")
-    monkeypatch.setattr(app.extensions["stockages"]["films"], "lire", panne)
+    monkeypatch.setattr("videotheque_api.films.collection", panne)
 
     reponse = client.get(f"{BASE}/films")
 
     assert reponse.status_code == 500
     assert reponse.get_json()["erreur"]["code"] == "erreur_interne"
     assert "détail interne" not in reponse.get_data(as_text=True)
+
+
+def test_base_injoignable_donne_503_et_rien_de_plus(client, monkeypatch):
+    """MongoDB arrêté : 503 (passager, réessayez), que le site sait traiter."""
+    def base_arretee(nom):
+        raise ServerSelectionTimeoutError("mongo:27017 : connexion refusée")
+    monkeypatch.setattr("videotheque_api.films.collection", base_arretee)
+
+    reponse = client.get(f"{BASE}/films")
+
+    assert reponse.status_code == 503
+    assert reponse.get_json()["erreur"]["code"] == "base_indisponible"
+    assert reponse.headers["Retry-After"]
+    assert "27017" not in reponse.get_data(as_text=True)

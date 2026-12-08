@@ -7,6 +7,7 @@ le champ « code » permet au tiers présentation de réagir sans analyser un te
 """
 
 from flask import current_app, jsonify
+from pymongo.errors import ConnectionFailure
 from werkzeug.exceptions import HTTPException
 
 
@@ -43,6 +44,16 @@ def enregistrer_gestion_erreurs(app):
         # Route inconnue (404), verbe non prévu (405), corps trop gros (413)…
         code = erreur.name.lower().replace(" ", "_")
         return jsonify(_corps(code, erreur.description)), erreur.code
+
+    @app.errorhandler(ConnectionFailure)
+    def base_injoignable(erreur):
+        # MongoDB ne répond pas (arrêté, réseau coupé) : 503 dit au client que
+        # le problème est passager. Le site bascule alors sur sa copie de secours.
+        current_app.logger.error("base de données injoignable : %s", erreur)
+        reponse = jsonify(_corps("base_indisponible", "La base de données ne répond pas."))
+        reponse.status_code = 503
+        reponse.headers["Retry-After"] = "5"
+        return reponse
 
     @app.errorhandler(Exception)
     def erreur_inattendue(erreur):

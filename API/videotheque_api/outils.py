@@ -4,7 +4,7 @@ import secrets
 import unicodedata
 from datetime import UTC, datetime
 
-from flask import current_app, request
+from flask import request
 
 from .erreurs import ErreurAPI
 
@@ -27,10 +27,6 @@ def nouvel_identifiant(prefixe, deja_pris):
         identifiant = prefixe + secrets.token_hex(4)
         if identifiant not in deja_pris:
             return identifiant
-
-
-def stockage(nom):
-    return current_app.extensions["stockages"][nom]
 
 
 def corps_json():

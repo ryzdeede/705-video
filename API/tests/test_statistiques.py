@@ -45,7 +45,7 @@ def test_les_chiffres_du_catalogue(client, gestionnaire, film):
     assert stats["duree_moyenne_min"] == round((154 + 170) / 2)   # le film sans durée est ignoré
 
 
-def test_prets_et_retards(app, client, gestionnaire, film):
+def test_prets_et_retards(base, client, gestionnaire, film):
     bluray = next(e for e in film["exemplaires"] if e["support"] == "bluray")
     adresse = f"{BASE}/films/{film['id']}/exemplaires/{bluray['id']}/pret"
     dans_huit_jours = (date.today() + timedelta(days=8)).isoformat()
@@ -54,9 +54,9 @@ def test_prets_et_retards(app, client, gestionnaire, film):
     stats = _statistiques(client)
     assert stats["prets_en_cours"] == 1 and stats["retards"] == 0
 
-    # L'API refuse une date de retour passée : on vieillit le prêt directement dans le fichier.
-    with app.extensions["stockages"]["films"].transaction() as donnees:
-        donnees["films"][0]["exemplaires"][0]["pret"]["retour_prevu"] = "2000-01-01"
+    # L'API refuse une date de retour passée : on vieillit le prêt directement dans la base.
+    base.films.update_one({"_id": film["id"], "exemplaires.id": bluray["id"]},
+                          {"$set": {"exemplaires.$.pret.retour_prevu": "2000-01-01"}})
     assert _statistiques(client)["retards"] == 1
 
 

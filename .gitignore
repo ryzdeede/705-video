@@ -5,9 +5,8 @@ __pycache__/
 .venv/
 venv/
 
-# Données d'exécution : jamais dans le dépôt (catalogue réel, comptes, journal)
-API/donnees/*
-!API/donnees/.gitkeep
+# Copies de la base (make sauvegarde) : jamais dans le dépôt
+deploiement/sauvegardes/
 
 # Secrets et certificats : jamais dans le dépôt
 .env

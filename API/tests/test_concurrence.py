@@ -2,11 +2,14 @@
 
 Chaque fil d'exécution joue le rôle d'un client différent. Une barrière fait
 partir toutes les requêtes au même instant pour provoquer la collision.
+Ces tests demandent un vrai MongoDB : c'est lui qui arbitre les collisions.
 """
 
 import threading
 
-from conftest import BASE, film_exemple, si_version
+from conftest import BASE, film_exemple, si_version, vrai_mongo_requis
+
+pytestmark = vrai_mongo_requis
 
 NOMBRE = 12
 

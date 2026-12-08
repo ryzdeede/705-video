@@ -4,8 +4,8 @@ Principes :
   * REST est sans état : l'API ne garde aucune session. Après connexion, elle
     remet un jeton signé que le client renvoie à chaque requête (en-tête
     Authorization). Chaque requête porte donc tout ce qu'il faut pour être traitée ;
-  * le rôle n'est pas lu dans le jeton mais dans le fichier des comptes à chaque
-    requête : supprimer un compte ou changer son rôle prend effet tout de suite ;
+  * le rôle n'est pas lu dans le jeton mais dans la collection des comptes à
+    chaque requête : supprimer un compte ou changer son rôle prend effet tout de suite ;
   * c'est l'API qui refuse (401/403). Le site masque les boutons, mais masquer
     n'est pas protéger.
 """
@@ -15,10 +15,13 @@ from functools import wraps
 
 from flask import current_app, g, request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .base import collection
 from .erreurs import ErreurAPI
-from .outils import maintenant_iso, stockage
+from .outils import maintenant_iso
 
 # Un admin peut tout ce que peut un gestionnaire.
 NIVEAUX = {"gestionnaire": 1, "admin": 2}
@@ -31,16 +34,16 @@ def hacher(mot_de_passe):
     return generate_password_hash(mot_de_passe, method=current_app.config["METHODE_HACHAGE"])
 
 
-def trouver_compte(donnees, identifiant):
-    for compte in donnees["utilisateurs"]:
-        if compte["identifiant"] == identifiant:
-            return compte
-    return None
+def trouver_compte(identifiant):
+    """Le document du compte (son _id est l'identifiant de connexion), ou None."""
+    if not isinstance(identifiant, str):
+        return None
+    return collection("utilisateurs").find_one({"_id": identifiant})
 
 
 def nouveau_compte(identifiant, mot_de_passe, role):
     return {
-        "identifiant": identifiant,
+        "_id": identifiant,
         "role": role,
         "hachage": hacher(mot_de_passe),
         "cree_le": maintenant_iso(),
@@ -52,21 +55,23 @@ def nouveau_compte(identifiant, mot_de_passe, role):
 def creer_admin_initial(app):
     """Au premier démarrage, crée le compte administrateur décrit par la configuration.
 
-    Fait sous verrou : si deux workers démarrent en même temps, un seul crée le compte.
+    Si deux workers démarrent en même temps, les deux peuvent tenter l'insertion :
+    l'_id étant unique, MongoDB n'en accepte qu'une.
     """
     identifiant = app.config.get("ADMIN_IDENTIFIANT")
     mot_de_passe = app.config.get("ADMIN_MOT_DE_PASSE")
-    with app.app_context(), stockage("utilisateurs").transaction() as donnees:
-        if donnees["utilisateurs"]:
+    with app.app_context():
+        if collection("utilisateurs").count_documents({}, limit=1):
             return
         if not identifiant or not mot_de_passe:
-            app.logger.warning(
-                "aucun compte : définir ADMIN_IDENTIFIANT et ADMIN_MOT_DE_PASSE"
-            )
+            app.logger.warning("aucun compte : définir ADMIN_IDENTIFIANT et ADMIN_MOT_DE_PASSE")
             return
         if len(mot_de_passe) < 10:
             raise RuntimeError("ADMIN_MOT_DE_PASSE doit faire au moins 10 caractères")
-        donnees["utilisateurs"].append(nouveau_compte(identifiant, mot_de_passe, "admin"))
+        try:
+            collection("utilisateurs").insert_one(nouveau_compte(identifiant, mot_de_passe, "admin"))
+        except DuplicateKeyError:
+            return  # un autre worker vient de le créer
         app.logger.info("compte administrateur initial créé : %s", identifiant)
 
 
@@ -78,7 +83,8 @@ def verifier_identifiants(identifiant, mot_de_passe):
     """
     config = current_app.config
     maintenant = time.time()
-    compte = trouver_compte(stockage("utilisateurs").lire(), identifiant)
+    comptes = collection("utilisateurs")
+    compte = trouver_compte(identifiant)
 
     if compte and compte.get("bloque_jusqu_a", 0) > maintenant:
         attente = int(compte["bloque_jusqu_a"] - maintenant) + 1
@@ -92,22 +98,21 @@ def verifier_identifiants(identifiant, mot_de_passe):
     hachage = compte["hachage"] if compte else current_app.extensions["hachage_factice"]
     correct = check_password_hash(hachage, mot_de_passe) and compte is not None
 
-    # Le compteur d'échecs est un état partagé entre workers : mise à jour sous verrou.
-    with stockage("utilisateurs").transaction() as donnees:
-        compte = trouver_compte(donnees, identifiant)
-        if compte and correct:
-            compte["echecs"] = 0
-            compte["bloque_jusqu_a"] = 0
-        elif compte:
-            compte["echecs"] = compte.get("echecs", 0) + 1
-            if compte["echecs"] >= config["MAX_ECHECS_CONNEXION"]:
-                compte["echecs"] = 0
-                compte["bloque_jusqu_a"] = maintenant + config["DUREE_BLOCAGE_S"]
-
-    if not correct or compte is None:
+    if not correct:
+        if compte:
+            # $inc est atomique dans MongoDB : deux échecs simultanés comptent pour deux.
+            apres = comptes.find_one_and_update(
+                {"_id": identifiant}, {"$inc": {"echecs": 1}}, return_document=ReturnDocument.AFTER
+            )
+            if apres and apres["echecs"] >= config["MAX_ECHECS_CONNEXION"]:
+                comptes.update_one({"_id": identifiant}, {"$set": {
+                    "echecs": 0, "bloque_jusqu_a": maintenant + config["DUREE_BLOCAGE_S"],
+                }})
         # Même message dans les deux cas : on ne dit pas si l'identifiant existe.
         raise ErreurAPI(401, "identifiants_invalides", "Identifiant ou mot de passe incorrect.")
-    return {"identifiant": compte["identifiant"], "role": compte["role"]}
+
+    comptes.update_one({"_id": identifiant}, {"$set": {"echecs": 0, "bloque_jusqu_a": 0}})
+    return {"identifiant": compte["_id"], "role": compte["role"]}
 
 
 # ------------------------------------------------------------------- jetons
@@ -144,10 +149,10 @@ def utilisateur_courant():
     except BadSignature:  # signature fausse, ou jeton expiré (SignatureExpired en hérite)
         raise refus from None
 
-    compte = trouver_compte(stockage("utilisateurs").lire(), contenu.get("sub"))
+    compte = trouver_compte(contenu.get("sub"))
     if compte is None:  # compte supprimé depuis l'émission du jeton
         raise refus
-    g.utilisateur = {"identifiant": compte["identifiant"], "role": compte["role"]}
+    g.utilisateur = {"identifiant": compte["_id"], "role": compte["role"]}
     return g.utilisateur
 
 

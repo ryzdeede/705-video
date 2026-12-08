@@ -1,7 +1,12 @@
-"""Tiers d'accès aux données de la vidéothèque : une API REST sur un stockage JSON.
+"""Tiers d'accès aux données de la vidéothèque : une API REST sur une base MongoDB.
 
-Ce tiers est le seul à toucher aux fichiers de données. Les autres acteurs
-(le site web, un script, curl) passent obligatoirement par ses routes HTTP.
+Ce tiers est le seul à parler à la base. Les autres acteurs (le site web, un
+script, curl) passent obligatoirement par ses routes HTTP, et tous les échanges
+se font en JSON.
+
+L'API elle-même ne garde rien : tout l'état (catalogue, comptes, journal) est
+dans MongoDB. On peut donc arrêter, recréer ou multiplier ses processus sans
+rien perdre.
 """
 
 import os
@@ -12,9 +17,9 @@ from flask import Flask, g, jsonify, request
 from werkzeug.security import generate_password_hash
 
 from . import comptes, films, statistiques
+from .base import collection, ouvrir_base
 from .erreurs import enregistrer_gestion_erreurs
 from .securite import creer_admin_initial
-from .stockage import StockageJSON
 
 PREFIXE = "/api/v1"
 VERSION = "1.0"
@@ -25,7 +30,9 @@ def creer_app(config=None):
     """Fabrique de l'application : les tests passent leur propre configuration."""
     app = Flask(__name__)
     app.config.update(
-        REPERTOIRE_DONNEES=os.environ.get("REPERTOIRE_DONNEES", "donnees"),
+        # Adresse de MongoDB, avec le compte de l'application (jamais le compte root).
+        MONGO_URL=os.environ.get("MONGO_URL"),
+        MONGO_BASE=os.environ.get("MONGO_BASE", "videotheque"),
         # Clé qui signe les jetons : un secret, fourni par l'environnement, jamais dans le code.
         CLE_JETONS=os.environ.get("CLE_JETONS"),
         DUREE_JETON_S=int(os.environ.get("DUREE_JETON_S", 3600)),
@@ -47,18 +54,7 @@ def creer_app(config=None):
     app.json.ensure_ascii = False
     app.json.mimetype = "application/json; charset=utf-8"
 
-    repertoire = app.config["REPERTOIRE_DONNEES"]
-    app.extensions["stockages"] = {
-        "films": StockageJSON(
-            os.path.join(repertoire, "videotheque.json"), {"schema": 1, "films": []}
-        ),
-        # Les comptes sont dans un fichier séparé : données plus sensibles,
-        # jamais mélangées au catalogue.
-        "utilisateurs": StockageJSON(
-            os.path.join(repertoire, "utilisateurs.json"), {"schema": 1, "utilisateurs": []}
-        ),
-        "idempotence": StockageJSON(os.path.join(repertoire, "idempotence.json"), {"cles": {}}),
-    }
+    ouvrir_base(app)
     app.extensions["hachage_factice"] = generate_password_hash(
         "factice", method=app.config["METHODE_HACHAGE"]
     )
@@ -84,9 +80,14 @@ def creer_app(config=None):
 
     @app.get(PREFIXE + "/sante")
     def sante():
-        """Utilisé par le healthcheck Docker et par le site pour savoir si l'API vit."""
-        nombre = len(app.extensions["stockages"]["films"].lire()["films"])
-        return jsonify({"etat": "ok", "service": "api", "version": VERSION, "films": nombre})
+        """Utilisé par le healthcheck Docker et par le site pour savoir si l'API vit.
+
+        On interroge la base : une API qui ne joint plus MongoDB n'est pas en
+        bonne santé (le gestionnaire d'erreurs répond alors 503).
+        """
+        nombre = collection("films").count_documents({})
+        return jsonify({"etat": "ok", "service": "api", "version": VERSION,
+                        "base": "ok", "films": nombre})
 
     creer_admin_initial(app)
     return app

@@ -9,10 +9,12 @@
 """
 
 from flask import Blueprint, current_app, jsonify, request, url_for
+from pymongo.errors import DuplicateKeyError
 
+from .base import collection
 from .erreurs import ErreurAPI
 from .journal import journaliser, lire_journal
-from .outils import corps_json, stockage
+from .outils import corps_json
 from .securite import (
     creer_jeton,
     hacher,
@@ -30,21 +32,22 @@ bp = Blueprint("comptes", __name__)
 def _representer_compte(compte):
     """Le hachage du mot de passe ne sort jamais de l'API."""
     return {
-        "identifiant": compte["identifiant"],
+        "identifiant": compte["_id"],
         "role": compte["role"],
         "cree_le": compte["cree_le"],
     }
 
 
-def _compte_ou_404(donnees, identifiant):
-    compte = trouver_compte(donnees, identifiant)
+def _compte_ou_404(identifiant):
+    compte = trouver_compte(identifiant)
     if compte is None:
         raise ErreurAPI(404, "utilisateur_introuvable", "Ce compte n'existe pas.")
     return compte
 
 
-def _nombre_admins(donnees):
-    return sum(1 for compte in donnees["utilisateurs"] if compte["role"] == "admin")
+def _refuser_si_dernier_admin(compte):
+    if compte["role"] == "admin" and collection("utilisateurs").count_documents({"role": "admin"}) == 1:
+        raise ErreurAPI(409, "dernier_admin", "Il doit rester au moins un administrateur.")
 
 
 @bp.post("/jetons")
@@ -73,7 +76,7 @@ def creer_un_jeton():
 @bp.get("/utilisateurs")
 @role_requis("admin")
 def lister_utilisateurs():
-    comptes = stockage("utilisateurs").lire()["utilisateurs"]
+    comptes = collection("utilisateurs").find().sort("_id")
     return jsonify({"utilisateurs": [_representer_compte(c) for c in comptes]})
 
 
@@ -81,16 +84,17 @@ def lister_utilisateurs():
 @role_requis("admin")
 def creer_utilisateur():
     champs = valider_utilisateur(corps_json())
-    with stockage("utilisateurs").transaction() as donnees:
-        if trouver_compte(donnees, champs["identifiant"]):
-            raise ErreurAPI(409, "utilisateur_deja_present", "Cet identifiant est déjà pris.")
-        compte = nouveau_compte(champs["identifiant"], champs["mot_de_passe"], champs["role"])
-        donnees["utilisateurs"].append(compte)
+    compte = nouveau_compte(champs["identifiant"], champs["mot_de_passe"], champs["role"])
+    try:
+        # L'identifiant est l'_id du document : MongoDB refuse lui-même un doublon.
+        collection("utilisateurs").insert_one(compte)
+    except DuplicateKeyError:
+        raise ErreurAPI(409, "utilisateur_deja_present", "Cet identifiant est déjà pris.") from None
 
-    journaliser("creation", f"/utilisateurs/{compte['identifiant']}", role=compte["role"])
+    journaliser("creation", f"/utilisateurs/{compte['_id']}", role=compte["role"])
     reponse = jsonify(_representer_compte(compte))
     reponse.status_code = 201
-    reponse.headers["Location"] = url_for("comptes.lister_utilisateurs") + "/" + compte["identifiant"]
+    reponse.headers["Location"] = url_for("comptes.lister_utilisateurs") + "/" + compte["_id"]
     return reponse
 
 
@@ -98,31 +102,26 @@ def creer_utilisateur():
 @role_requis("admin")
 def modifier_utilisateur(identifiant):
     champs = valider_utilisateur(corps_json(), creation=False)
-    with stockage("utilisateurs").transaction() as donnees:
-        compte = _compte_ou_404(donnees, identifiant)
-        nouveau_role = champs.get("role", compte["role"])
-        if compte["role"] == "admin" and nouveau_role != "admin" and _nombre_admins(donnees) == 1:
-            raise ErreurAPI(409, "dernier_admin", "Il doit rester au moins un administrateur.")
-        compte["role"] = nouveau_role
-        if "mot_de_passe" in champs:
-            compte["hachage"] = hacher(champs["mot_de_passe"])
-            compte["echecs"] = 0
-            compte["bloque_jusqu_a"] = 0
+    compte = _compte_ou_404(identifiant)
+    modifications = {"role": champs.get("role", compte["role"])}
+    if modifications["role"] != "admin":
+        _refuser_si_dernier_admin(compte)
+    if "mot_de_passe" in champs:
+        modifications.update(hachage=hacher(champs["mot_de_passe"]), echecs=0, bloque_jusqu_a=0)
+    collection("utilisateurs").update_one({"_id": identifiant}, {"$set": modifications})
 
-    journaliser("modification", f"/utilisateurs/{identifiant}", role=compte["role"])
-    return jsonify(_representer_compte(compte))
+    journaliser("modification", f"/utilisateurs/{identifiant}", role=modifications["role"])
+    return jsonify(_representer_compte({**compte, **modifications}))
 
 
 @bp.delete("/utilisateurs/<identifiant>")
 @role_requis("admin")
 def supprimer_utilisateur(identifiant):
-    with stockage("utilisateurs").transaction() as donnees:
-        compte = _compte_ou_404(donnees, identifiant)
-        if identifiant == utilisateur_courant()["identifiant"]:
-            raise ErreurAPI(409, "suppression_de_soi", "On ne supprime pas son propre compte.")
-        if compte["role"] == "admin" and _nombre_admins(donnees) == 1:
-            raise ErreurAPI(409, "dernier_admin", "Il doit rester au moins un administrateur.")
-        donnees["utilisateurs"].remove(compte)
+    compte = _compte_ou_404(identifiant)
+    if identifiant == utilisateur_courant()["identifiant"]:
+        raise ErreurAPI(409, "suppression_de_soi", "On ne supprime pas son propre compte.")
+    _refuser_si_dernier_admin(compte)
+    collection("utilisateurs").delete_one({"_id": identifiant})
 
     journaliser("suppression", f"/utilisateurs/{identifiant}")
     return "", 204

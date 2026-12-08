@@ -15,7 +15,7 @@ from datetime import date
 
 from flask import Blueprint, jsonify
 
-from .outils import stockage
+from .base import collection
 from .validation import SUPPORTS
 
 bp = Blueprint("statistiques", __name__)
@@ -25,7 +25,10 @@ NOMBRE_GENRES = 10
 
 @bp.get("/statistiques")
 def statistiques():
-    films = stockage("films").lire()["films"]
+    # Projection : seuls les champs utiles aux calculs sont lus.
+    films = list(collection("films").find({}, {
+        "genres": 1, "annee": 1, "duree_min": 1, "exemplaires.support": 1, "exemplaires.pret": 1,
+    }))
     exemplaires = [e for film in films for e in film["exemplaires"]]
     prets = [e["pret"] for e in exemplaires if e["pret"] is not None]
     aujourd_hui = date.today().isoformat()
