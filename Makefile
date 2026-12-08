@@ -6,7 +6,8 @@ COMPOSE := cd deploiement && docker compose
 HTTPS   := COMPOSE_PROFILES=https PUBLICATION_WEB=127.0.0.1:8080 COOKIE_SECURISE=1 DERRIERE_PROXY=1
 
 .DEFAULT_GOAL := aide
-.PHONY: aide preparer image tests demarrer demarrer-https demo fumee cloisonnement \
+.PHONY: aide preparer image tests couverture demarrer demarrer-https demo fumee cloisonnement \
+        tester-api persistance charge \
         etat journaux arreter deployer-segmente pare-feu fumee-segmente arreter-segmente
 
 aide: ## Affiche cette aide
@@ -23,6 +24,10 @@ image: preparer ## Construit l'image Docker commune aux deux tiers
 tests: image ## Lance les tests unitaires des deux tiers dans des conteneurs
 	$(COMPOSE) run --rm --no-deps -T api python -m pytest
 	$(COMPOSE) run --rm --no-deps -T web python -m pytest
+
+couverture: image ## Tests unitaires avec la part du code qu'ils exécutent
+	$(COMPOSE) run --rm --no-deps -T -e COVERAGE_FILE=/tmp/.coverage api python -m pytest --cov=videotheque_api --cov-report=term-missing
+	$(COMPOSE) run --rm --no-deps -T -e COVERAGE_FILE=/tmp/.coverage web python -m pytest --cov=videotheque_web --cov-report=term-missing
 
 demarrer: tests ## Déploie sur cette machine : image, tests, conteneurs, vérifications
 	$(COMPOSE) up -d --wait
@@ -44,6 +49,17 @@ fumee: ## Vérifie que la pile répond
 
 cloisonnement: ## Prouve que l'API n'est joignable que par le site
 	@deploiement/scripts/preuve_cloisonnement.sh
+
+tester-api: ## Teste chaque fonction de l'API avec curl (conteneur jetable sur le réseau interne)
+	cd deploiement && docker run --rm -i --network videotheque_interne --env-file .env \
+	    --entrypoint sh curlimages/curl:8.11.1 -s < scripts/tester_api.sh
+
+persistance: ## Prouve que les données survivent à la suppression des conteneurs
+	@deploiement/scripts/preuve_persistance.sh
+
+charge: ## Test de charge : 500 pages, 20 visiteurs simultanés
+	docker run --rm --network videotheque_frontal -v "$(CURDIR)/deploiement/scripts:/scripts:ro" \
+	    videotheque-flask:1.0 python /scripts/test_charge.py http://web:5000
 
 etat: ## État des conteneurs
 	$(COMPOSE) --profile https ps
