@@ -26,6 +26,8 @@ connaît que l'adresse (`API_URL`).
 | `/films/nouveau`, `/films/<id>/modifier` | Formulaires d'un film (gestionnaire) |
 | `/films/<id>/exemplaires/…` | Exemplaires : ajout, modification, prêt, retour |
 | `/prets` | Prêts en cours (gestionnaire) |
+| `/films/importer` | Importer un film depuis TMDb (ou Wikidata) : recherche par titre, affiches, fiche pré-remplie (gestionnaire) |
+| `/statistiques` | La vidéothèque en chiffres |
 | `/connexion` | Connexion |
 | `/admin/utilisateurs`, `/admin/journal` | Comptes et journal (administrateur) |
 | `/tp/` | Les trois pages de test du conteneur demandées par le sujet |

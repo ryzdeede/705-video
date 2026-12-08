@@ -89,10 +89,17 @@ et en fait un sous-module de celui-ci.
 
 | Niveau | Ce qui est vérifié | Commande |
 |---|---|---|
-| Unitaires, API | Stockage, routes, sécurité, concurrence (86 tests) | `make tests` |
-| Unitaires, site | Pages, formulaires, sécurité, pannes, avec une API simulée (94 tests) | `make tests` |
+| Unitaires, API | Stockage, routes, sécurité, concurrence, statistiques (90 tests) | `make tests` |
+| Unitaires, site | Pages, formulaires, sécurité, pannes, import TMDb/Wikidata, avec une API et des sources simulées (105 tests) | `make tests` |
+| Couverture | Part du code exécutée par les tests : 96 % pour chaque tiers | `make couverture` |
 | Bout en bout | Les deux tiers réels : conflit, double envoi, écritures simultanées, panne (7 tests) | `python -m pytest tests_integration -q -p no:cacheprovider` |
+| API avec curl | Chaque route de l'API, cas normaux et refus (36 requêtes), comme le demande le sujet | `make tester-api` |
 | Déploiement | Le site répond, l'API est cloisonnée | `make fumee`, `make cloisonnement` |
+| Persistance | Les données survivent à la suppression et à la recréation des conteneurs | `make persistance` |
+| Charge | 500 pages, 20 visiteurs simultanés : débit, temps de réponse, erreurs | `make charge` |
+| Analyse statique | Style et pièges courants du code Python (ruff, règles dans `ruff.toml`) | `ruff check .` |
+
+Tout cela est rejoué par GitHub Actions à chaque envoi.
 
 Sans Docker, dans un environnement Python :
 

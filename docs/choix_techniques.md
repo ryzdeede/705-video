@@ -239,3 +239,26 @@ prévue pour l'administrateur et consultée avant les règles de Docker.
 - **Journal non borné** : il grandit sans rotation.
 - **Sauvegarde locale seulement** : la version précédente est sur le même
   disque que l'original.
+
+## Import des films depuis Internet
+
+Le sujet propose de créer le fichier de la vidéothèque « à l'aide d'une fonction
+exploitant des appels externes ». Le gestionnaire tape un titre sur
+`/films/importer`, choisit un film parmi les résultats, et le formulaire d'ajout
+se remplit (titre, année, réalisateur, acteurs, genres, et avec TMDb le
+synopsis, la durée et l'affiche). Il relit et enregistre : la fiche passe par
+`POST /films` et la validation de l'API, comme une saisie à la main.
+
+- **Deux sources, une interface.** TMDb donne les affiches et des textes en
+  français, mais demande un jeton gratuit (`TMDB_JETON` dans `deploiement/.env`).
+  Sans jeton, le site utilise Wikidata, libre et sans compte. Le code
+  (`serveur/videotheque_web/sources_externes.py`) expose les deux avec les mêmes
+  fonctions `chercher` et `fiche`.
+- **C'est le site qui appelle, pas l'API.** L'API est sur le réseau interne,
+  sans accès à Internet ; le cloisonnement reste intact.
+- **Données externes non fiables.** Références contrôlées par une expression
+  régulière avant tout appel, textes coupés aux limites de l'API, adresse
+  d'affiche reconstruite par le site, délai maximal sur chaque appel. Si la
+  source ne répond pas, un message le dit et la saisie à la main reste possible.
+- **Le jeton dans un en-tête.** `Authorization: Bearer …`, jamais dans l'adresse :
+  il n'apparaît pas dans les journaux.

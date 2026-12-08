@@ -466,6 +466,7 @@ en JSON (`application/json; charset=utf-8`).
 | `PUT` | `/films/<id>/exemplaires/<id>/pret` | Prêter, ou prolonger pour le même emprunteur | gestionnaire | 201, 200, 400, 404, 409 |
 | `DELETE` | `/films/<id>/exemplaires/<id>/pret` | Enregistrer le retour | gestionnaire | 204, 404 |
 | `GET` | `/prets` | Tous les prêts en cours | gestionnaire | 200 |
+| `GET` | `/statistiques` | Totaux du catalogue : supports, prêts, retards, genres, décennies, moyennes | tous | 200 |
 | `GET` | `/utilisateurs` | Lister les comptes | admin | 200 |
 | `POST` | `/utilisateurs` | Créer un compte | admin | 201, 400, 409 |
 | `PUT` | `/utilisateurs/<identifiant>` | Changer le rôle ou le mot de passe | admin | 200, 400, 404, 409 |
@@ -564,6 +565,9 @@ Une ligne du journal :
 | Prêter | `GET`, `POST …/exemplaires/<id>/preter` | gestionnaire | Formulaire : emprunteur, date de retour | `GET /films/<id>`, `PUT …/pret` |
 | Rendre | `POST …/exemplaires/<id>/rendre` | gestionnaire | | `DELETE …/pret` |
 | Prêts en cours | `GET /prets` | gestionnaire | Tableau, retards signalés | `GET /prets` |
+| Importer un film | `GET /films/importer?q=…` | gestionnaire | Cherche le titre sur TMDb (ou Wikidata sans jeton TMDb) et montre les films trouvés avec leur affiche | aucun (appel externe du site) |
+| Fiche importée | `GET /films/importer/<ref>` | gestionnaire | Formulaire « Nouveau film » rempli avec la fiche choisie, à relire | aucun ; l'envoi passe par `POST /films` |
+| Statistiques | `GET /statistiques` | tous | Chiffres, barres par support, genre et décennie | `GET /statistiques` |
 | Connexion | `GET`, `POST /connexion` | tous | Ouvre la session | `POST /jetons` |
 | Déconnexion | `POST /deconnexion` | connecté | Ferme la session | aucun |
 | Comptes | `GET`, `POST /admin/utilisateurs` | admin | Liste, création | `GET`, `POST /utilisateurs` |

@@ -86,6 +86,10 @@ auto-signé : le navigateur affiche un avertissement, c'est attendu.
 | `make tests` | Tests unitaires dans les conteneurs |
 | `make fumee` | Test de fumée |
 | `make cloisonnement` | Preuve que l'API n'est joignable que par le site |
+| `make tester-api` | Chaque fonction de l'API testée avec curl (36 requêtes) |
+| `make persistance` | Preuve que les données survivent à la recréation des conteneurs |
+| `make charge` | Test de charge : 500 pages, 20 visiteurs simultanés |
+| `make couverture` | Tests unitaires avec leur couverture du code |
 | `make arreter` | Arrête et supprime les conteneurs ; les données restent |
 
 Pendant le développement, pour que les serveurs se relancent quand le code

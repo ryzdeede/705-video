@@ -30,6 +30,7 @@ Toutes sous `/api/v1`, en JSON.
 | Exemplaires | `GET`, `POST /films/<id>/exemplaires` · `GET`, `PUT`, `DELETE /films/<id>/exemplaires/<id>` |
 | Prêt d'un exemplaire | `GET`, `PUT`, `DELETE /films/<id>/exemplaires/<id>/pret` |
 | Prêts en cours | `GET /prets` |
+| Statistiques | `GET /statistiques` |
 | Connexion | `POST /jetons` |
 | Comptes | `GET`, `POST /utilisateurs` · `PUT`, `DELETE /utilisateurs/<identifiant>` |
 | Journal, état | `GET /journal` · `GET /sante` |
