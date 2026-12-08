@@ -11,7 +11,7 @@ import uuid
 from flask import Flask, g, jsonify, request
 from werkzeug.security import generate_password_hash
 
-from . import comptes, films
+from . import comptes, films, statistiques
 from .erreurs import enregistrer_gestion_erreurs
 from .securite import creer_admin_initial
 from .stockage import StockageJSON
@@ -65,6 +65,7 @@ def creer_app(config=None):
 
     app.register_blueprint(films.bp, url_prefix=PREFIXE)
     app.register_blueprint(comptes.bp, url_prefix=PREFIXE)
+    app.register_blueprint(statistiques.bp, url_prefix=PREFIXE)
     enregistrer_gestion_erreurs(app)
 
     @app.before_request
