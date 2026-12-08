@@ -3,7 +3,6 @@
 import pytest
 
 from conftest import catalogue_api, connecter, csrf, film_api
-
 from videotheque_web import creer_app
 
 

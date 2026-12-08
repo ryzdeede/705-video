@@ -2,7 +2,6 @@
 
 from conftest import BASE, film_exemple, si_version
 
-
 # ------------------------------------------------------------- idempotence
 
 def test_un_post_rejoue_avec_la_meme_cle_ne_cree_qu_un_exemplaire(client, gestionnaire, film):

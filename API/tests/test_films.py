@@ -2,7 +2,6 @@
 
 from conftest import BASE, film_exemple, si_version
 
-
 # ------------------------------------------------------------------ santé
 
 def test_sante(client):

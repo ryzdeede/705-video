@@ -14,3 +14,4 @@ API/donnees/*
 *.env
 !*.exemple.env
 deploiement/proxy/certs/
+.coverage

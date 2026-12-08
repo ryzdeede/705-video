@@ -28,7 +28,11 @@ from .journal import journaliser
 from .outils import corps_json, maintenant_iso, nouvel_identifiant, sans_accents, stockage
 from .securite import role_requis, utilisateur_courant
 from .validation import (
-    SUPPORTS, SUPPORTS_PHYSIQUES, valider_exemplaire, valider_film, valider_pret,
+    SUPPORTS,
+    SUPPORTS_PHYSIQUES,
+    valider_exemplaire,
+    valider_film,
+    valider_pret,
 )
 
 bp = Blueprint("films", __name__)

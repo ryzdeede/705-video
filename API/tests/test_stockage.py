@@ -34,10 +34,9 @@ def test_une_exception_annule_la_transaction(stockage):
     with stockage.transaction() as donnees:
         donnees["compteur"] = 1
 
-    with pytest.raises(RuntimeError):
-        with stockage.transaction() as donnees:
-            donnees["compteur"] = 99
-            raise RuntimeError("panne au milieu de l'opération")
+    with pytest.raises(RuntimeError), stockage.transaction() as donnees:
+        donnees["compteur"] = 99
+        raise RuntimeError("panne au milieu de l'opération")
 
     assert stockage.lire()["compteur"] == 1
 

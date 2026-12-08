@@ -6,9 +6,7 @@ import os
 import pytest
 
 from conftest import BASE, MOT_DE_PASSE_ADMIN, MOT_DE_PASSE_GESTION, connecter, film_exemple
-
 from videotheque_api import creer_app
-
 
 # --------------------------------------------------------------- connexion
 

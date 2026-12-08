@@ -56,19 +56,18 @@ def creer_admin_initial(app):
     """
     identifiant = app.config.get("ADMIN_IDENTIFIANT")
     mot_de_passe = app.config.get("ADMIN_MOT_DE_PASSE")
-    with app.app_context():
-        with stockage("utilisateurs").transaction() as donnees:
-            if donnees["utilisateurs"]:
-                return
-            if not identifiant or not mot_de_passe:
-                app.logger.warning(
-                    "aucun compte : définir ADMIN_IDENTIFIANT et ADMIN_MOT_DE_PASSE"
-                )
-                return
-            if len(mot_de_passe) < 10:
-                raise RuntimeError("ADMIN_MOT_DE_PASSE doit faire au moins 10 caractères")
-            donnees["utilisateurs"].append(nouveau_compte(identifiant, mot_de_passe, "admin"))
-            app.logger.info("compte administrateur initial créé : %s", identifiant)
+    with app.app_context(), stockage("utilisateurs").transaction() as donnees:
+        if donnees["utilisateurs"]:
+            return
+        if not identifiant or not mot_de_passe:
+            app.logger.warning(
+                "aucun compte : définir ADMIN_IDENTIFIANT et ADMIN_MOT_DE_PASSE"
+            )
+            return
+        if len(mot_de_passe) < 10:
+            raise RuntimeError("ADMIN_MOT_DE_PASSE doit faire au moins 10 caractères")
+        donnees["utilisateurs"].append(nouveau_compte(identifiant, mot_de_passe, "admin"))
+        app.logger.info("compte administrateur initial créé : %s", identifiant)
 
 
 def verifier_identifiants(identifiant, mot_de_passe):

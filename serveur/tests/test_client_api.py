@@ -4,7 +4,6 @@ import pytest
 import requests
 
 from conftest import FausseReponse
-
 from videotheque_web.client_api import APIIndisponible
 
 COUPURE = requests.ConnectionError("connexion refusée")

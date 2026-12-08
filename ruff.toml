@@ -1,0 +1,13 @@
+# Analyse statique du code Python (ruff), vérifiée par l'intégration continue.
+line-length = 120
+target-version = "py312"
+
+[lint]
+# Erreurs (E, F), avertissements (W), ordre des imports (I), tournures
+# modernisables (UP), pièges courants (B), simplifications (SIM).
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+# Une suite de « if …: return False » se lit mieux qu'une seule condition niée.
+ignore = ["SIM103"]
+
+[lint.isort]
+known-first-party = ["videotheque_api", "videotheque_web", "conftest"]

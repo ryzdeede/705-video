@@ -2,7 +2,7 @@
 
 import secrets
 import unicodedata
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask import current_app, request
 
@@ -11,7 +11,7 @@ from .erreurs import ErreurAPI
 
 def maintenant_iso():
     """Date et heure courantes en UTC, au format ISO 8601 (ex. 2026-11-10T09:00:00+00:00)."""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def sans_accents(texte):

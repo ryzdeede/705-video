@@ -11,7 +11,7 @@ tous les workers du site.
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask import current_app
 
@@ -39,7 +39,7 @@ def enregistrer(films):
         publics.append(public)
 
     contenu = {
-        "enregistre_le": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "enregistre_le": datetime.now(UTC).isoformat(timespec="seconds"),
         "films": publics,
     }
     try:

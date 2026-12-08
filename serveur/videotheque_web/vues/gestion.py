@@ -38,7 +38,7 @@ def _film_depuis_formulaire(formulaire):
 
     acteurs = [
         {"nom": nom.strip(), "prenom": prenom.strip()}
-        for prenom, nom in zip(formulaire.getlist("acteur_prenom"), formulaire.getlist("acteur_nom"))
+        for prenom, nom in zip(formulaire.getlist("acteur_prenom"), formulaire.getlist("acteur_nom"), strict=False)
         if nom.strip() or prenom.strip()
     ]
     return {

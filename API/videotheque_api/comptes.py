@@ -14,8 +14,13 @@ from .erreurs import ErreurAPI
 from .journal import journaliser, lire_journal
 from .outils import corps_json, stockage
 from .securite import (
-    creer_jeton, hacher, nouveau_compte, role_requis, trouver_compte,
-    utilisateur_courant, verifier_identifiants,
+    creer_jeton,
+    hacher,
+    nouveau_compte,
+    role_requis,
+    trouver_compte,
+    utilisateur_courant,
+    verifier_identifiants,
 )
 from .validation import valider_utilisateur
 
