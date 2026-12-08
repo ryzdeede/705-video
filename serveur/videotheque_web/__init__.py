@@ -17,7 +17,11 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .client_api import APIIndisponible, ClientAPI, ReconnexionNecessaire
 from .securite import (
-    a_le_role, ajouter_entetes_securite, jeton_csrf, page_courante, verifier_csrf,
+    a_le_role,
+    ajouter_entetes_securite,
+    jeton_csrf,
+    page_courante,
+    verifier_csrf,
 )
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -41,6 +45,8 @@ def creer_app(config=None):
         DELAI_API_S=float(os.environ.get("DELAI_API_S", 4)),
         ESSAIS_API=int(os.environ.get("ESSAIS_API", 3)),
         REPERTOIRE_CACHE=os.environ.get("REPERTOIRE_CACHE", tempfile.gettempdir()),
+        # Jeton d'accès à TMDb pour importer des films ; sans lui, l'import passe par Wikidata.
+        TMDB_JETON=os.environ.get("TMDB_JETON") or None,
         SESSION_COOKIE_NAME="videotheque",
         SESSION_COOKIE_HTTPONLY=True,   # illisible depuis JavaScript
         SESSION_COOKIE_SAMESITE="Lax",  # pas envoyé par un formulaire d'un autre site
@@ -62,8 +68,8 @@ def creer_app(config=None):
         app.config["API_URL"], delai=app.config["DELAI_API_S"], essais=app.config["ESSAIS_API"]
     )
 
-    from .vues import admin, catalogue, compte, gestion, tp
-    for module in (catalogue, gestion, compte, admin, tp):
+    from .vues import admin, catalogue, compte, gestion, importation, tp
+    for module in (catalogue, gestion, importation, compte, admin, tp):
         app.register_blueprint(module.bp)
 
     _brancher_cycle_de_requete(app)

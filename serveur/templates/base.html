@@ -24,9 +24,13 @@
       <nav class="navigation" aria-label="Navigation principale">
         <a href="{{ url_for('catalogue.liste') }}"
            {% if request.endpoint == 'catalogue.liste' %}aria-current="page"{% endif %}>Catalogue</a>
+        <a href="{{ url_for('catalogue.statistiques') }}"
+           {% if request.endpoint == 'catalogue.statistiques' %}aria-current="page"{% endif %}>Statistiques</a>
         {% if peut_gerer %}
         <a href="{{ url_for('gestion.prets') }}"
            {% if request.endpoint == 'gestion.prets' %}aria-current="page"{% endif %}>Prêts</a>
+        <a href="{{ url_for('importation.chercher') }}"
+           {% if request.endpoint and request.endpoint.startswith('importation.') %}aria-current="page"{% endif %}>Importer</a>
         {% endif %}
         {% if est_admin %}
         <a href="{{ url_for('admin.utilisateurs') }}"

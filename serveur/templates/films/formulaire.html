@@ -4,6 +4,9 @@
 
 {% block contenu %}
 <h1>{{ "Ajouter un film" if creation else "Modifier le film" }}</h1>
+{% if creation and not film.titre %}
+<p><a href="{{ url_for('importation.chercher') }}">Remplir la fiche depuis Internet</a> à partir du seul titre.</p>
+{% endif %}
 
 {% if conflit %}
 {# Quelqu'un a enregistré une autre version pendant que ce formulaire était ouvert. #}
@@ -99,6 +102,9 @@
     {% if erreurs.get('synopsis') %}<p class="champ__erreur">{{ erreurs.get('synopsis') }}</p>{% endif %}
   </div>
 
+  {% if film.affiche_url %}
+  <img class="apercu-affiche" src="{{ film.affiche_url }}" alt="Affiche actuelle">
+  {% endif %}
   {{ champ("affiche_url", "Adresse de l'affiche", film.affiche_url, type="url", erreurs=erreurs, aide="Facultatif. Une adresse http(s) d'image.", maxlength=500) }}
 
   <div class="actions">

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block titre %}Statistiques{% endblock %}
+
+{% block contenu %}
+<h1>La vidéothèque en chiffres</h1>
+
+<dl class="chiffres">
+  <div class="chiffre"><dt>Films</dt><dd>{{ stats.films }}</dd></div>
+  <div class="chiffre"><dt>Exemplaires</dt><dd>{{ stats.exemplaires }}</dd></div>
+  <div class="chiffre"><dt>Prêts en cours</dt><dd>{{ stats.prets_en_cours }}</dd></div>
+  <div class="chiffre"><dt>En retard</dt><dd>{{ stats.retards }}</dd></div>
+  <div class="chiffre"><dt>Année moyenne</dt><dd>{{ stats.annee_moyenne or "—" }}</dd></div>
+  <div class="chiffre"><dt>Durée moyenne</dt><dd>{{ (stats.duree_moyenne_min ~ " min") if stats.duree_moyenne_min else "—" }}</dd></div>
+</dl>
+
+{# Les barres sont des balises <meter> : pas de style en ligne, que la politique de sécurité interdit. #}
+<div class="statistiques">
+  <section>
+    <h2>Exemplaires par support</h2>
+    <table class="tableau tableau--compact barres">
+      <tbody>
+        {% for code, nombre in stats.par_support.items() %}
+        <tr>
+          <th scope="row">{{ code|support }}</th>
+          <td><meter min="0" max="{{ [stats.exemplaires, 1]|max }}" value="{{ nombre }}"></meter></td>
+          <td class="barres__nombre">{{ nombre }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Genres les plus représentés</h2>
+    {% if stats.par_genre %}
+    <table class="tableau tableau--compact barres">
+      <tbody>
+        {% for ligne in stats.par_genre %}
+        <tr>
+          <th scope="row"><a href="{{ url_for('catalogue.liste', genre=ligne.genre) }}">{{ ligne.genre|capitalize }}</a></th>
+          <td><meter min="0" max="{{ plus_grand_genre }}" value="{{ ligne.films }}"></meter></td>
+          <td class="barres__nombre">{{ ligne.films }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="vide">Aucun film.</p>{% endif %}
+  </section>
+
+  <section>
+    <h2>Films par décennie</h2>
+    {% if stats.par_decennie %}
+    <table class="tableau tableau--compact barres">
+      <tbody>
+        {% for ligne in stats.par_decennie %}
+        <tr>
+          <th scope="row">Années {{ ligne.decennie }}</th>
+          <td><meter min="0" max="{{ plus_grande_decennie }}" value="{{ ligne.films }}"></meter></td>
+          <td class="barres__nombre">{{ ligne.films }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="vide">Aucun film.</p>{% endif %}
+  </section>
+</div>
+
+{% if stats.films_sans_exemplaire %}
+<p>{{ stats.films_sans_exemplaire }} film{{ "s" if stats.films_sans_exemplaire > 1 }} du catalogue n'{{ "ont" if stats.films_sans_exemplaire > 1 else "a" }} encore aucun exemplaire.</p>
+{% endif %}
+{% endblock %}

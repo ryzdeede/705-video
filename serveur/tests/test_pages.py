@@ -149,3 +149,36 @@ def test_tp_gabarit_alimente_par_un_fichier_json(client):
     assert "Pulp Fiction" in page and "Akira Kurosawa" in page
     assert "Françoise Dorléac" in page                  # accents lus depuis le fichier JSON
     assert page.count("<tr>") == 1 + 3                   # l'en-tête + un film par ligne
+
+
+# ------------------------------------------------------------ statistiques
+
+def test_page_statistiques(client, api):
+    api.prevoir("GET", "/statistiques", 200, {
+        "films": 3, "exemplaires": 4, "prets_en_cours": 1, "retards": 1,
+        "par_support": {"dvd": 1, "bluray": 2, "vhs": 0, "numerique": 1},
+        "films_sans_exemplaire": 1,
+        "par_genre": [{"genre": "drame", "films": 2}, {"genre": "policier", "films": 1}],
+        "par_decennie": [{"decennie": 1990, "films": 3}],
+        "annee_moyenne": 1991, "duree_moyenne_min": 128,
+    })
+    page = client.get("/statistiques")
+    texte = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "<dd>1991</dd>" in texte and "128 min" in texte
+    assert '<meter min="0" max="2" value="2">' in texte          # drame : barre pleine
+    assert 'href="/films?genre=drame"' in texte
+    assert "Années 1990" in texte and "Blu-ray" in texte
+    assert "1 film du catalogue n'a encore aucun exemplaire" in texte
+    assert " style=" not in texte   # aucun style en ligne (politique de sécurité du contenu)
+
+
+def test_page_statistiques_catalogue_vide(client, api):
+    api.prevoir("GET", "/statistiques", 200, {
+        "films": 0, "exemplaires": 0, "prets_en_cours": 0, "retards": 0,
+        "par_support": {"dvd": 0, "bluray": 0, "vhs": 0, "numerique": 0},
+        "films_sans_exemplaire": 0, "par_genre": [], "par_decennie": [],
+        "annee_moyenne": None, "duree_moyenne_min": None,
+    })
+    texte = client.get("/statistiques").get_data(as_text=True)
+    assert "Aucun film." in texte and "<dd>—</dd>" in texte

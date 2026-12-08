@@ -73,3 +73,17 @@ def detail(id_film):
         g.mode_degrade = secours["enregistre_le"]
         return render_template("films/detail.html", film=film)
     return render_template("films/detail.html", film=reponse.donnees)
+
+
+@bp.get("/statistiques")
+def statistiques():
+    """La vidéothèque en chiffres. Les calculs sont faits par l'API, qui a tout le
+    catalogue ; le site ne fait que les mettre en forme."""
+    reponse = appeler_api("GET", "/statistiques")
+    stats = reponse.donnees
+    # Longueur des barres, en pourcentage de la plus grande de chaque graphique.
+    plus_grand_genre = max((g["films"] for g in stats["par_genre"]), default=1)
+    plus_grande_decennie = max((d["films"] for d in stats["par_decennie"]), default=1)
+    return render_template("statistiques.html", stats=stats,
+                           plus_grand_genre=plus_grand_genre,
+                           plus_grande_decennie=plus_grande_decennie)

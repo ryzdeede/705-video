@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import affiche %}
+{% block titre %}Importer un film{% endblock %}
+
+{% block contenu %}
+<h1>Importer un film depuis {{ source }}</h1>
+<p>
+  Tapez un titre, choisissez le bon film : le formulaire d'ajout se remplit
+  (titre, année, réalisateur, acteurs, genres{% if source == "TMDb" %}, synopsis, durée, affiche{% endif %}).
+  Vous le relisez avant d'enregistrer.
+</p>
+
+<form class="recherche" method="get" action="{{ url_for('importation.chercher') }}" role="search">
+  <label class="invisible" for="q">Titre du film</label>
+  <input type="search" id="q" name="q" value="{{ titre }}" placeholder="Titre du film" maxlength="200" required>
+  <button class="bouton bouton--principal" type="submit">Chercher</button>
+</form>
+
+{% if resultats is not none %}
+<div class="titre-section">
+  <h2>{{ resultats|length }} résultat{{ "s" if resultats|length > 1 }} pour « {{ titre }} »</h2>
+  <a href="{{ url_for('gestion.nouveau_film') }}">Saisir à la main</a>
+</div>
+{% if resultats %}
+<div class="grille">
+  {% for film in resultats %}
+  <article class="carte">
+    <a class="carte__lien" href="{{ url_for('importation.remplir', ref=film.ref) }}">
+      {{ affiche({"id": film.ref, "titre": film.titre, "affiche_url": film.affiche_url}) }}
+      <h3 class="carte__titre">{{ film.titre }}</h3>
+    </a>
+    <p class="carte__infos">{{ film.annee or "année inconnue" }}</p>
+    {% if film.description %}<p class="carte__infos">{{ film.description|truncate(90) }}</p>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="vide">Aucun film trouvé. Essayez un autre titre, ou le titre original.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

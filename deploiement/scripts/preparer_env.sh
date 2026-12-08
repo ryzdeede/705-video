@@ -34,6 +34,10 @@ $(scripts/compte_conteneurs.sh)
 
 # Port de l'hôte sur lequel le site est publié (forme « port » ou « adresse:port »).
 PUBLICATION_WEB=8080
+
+# Facultatif : jeton d'accès (« API Read Access Token ») de themoviedb.org pour
+# importer les films avec leur affiche. Vide : l'import passe par Wikidata.
+TMDB_JETON=
 FIN
 
 echo "$FICHIER créé."

@@ -16,6 +16,10 @@ services:
       COOKIE_SECURISE: "1"    # le navigateur ne parle au site qu'en HTTPS, par le frontal
       DERRIERE_PROXY: "1"
       REPERTOIRE_CACHE: /tmp
+      # Import de films depuis Internet : TMDb si le jeton est fourni, Wikidata sinon.
+      # Seul le site sort sur Internet ; l'API reste sur le réseau interne.
+      TMDB_JETON: ${TMDB_JETON:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}   # proxy éventuel du réseau de la VM
     volumes:
       - ../serveur:/app:ro
     ports:

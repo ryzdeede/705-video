@@ -49,6 +49,10 @@ services:
       DERRIERE_PROXY: ${DERRIERE_PROXY:-0}
       REPERTOIRE_CACHE: /tmp
       RECHARGEMENT: ${RECHARGEMENT:-}
+      # Import de films depuis Internet : TMDb si le jeton est fourni, Wikidata sinon.
+      # Seul le site sort sur Internet ; l'API reste sur le réseau interne.
+      TMDB_JETON: ${TMDB_JETON:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}   # proxy éventuel du réseau de la VM
     volumes:
       - ../serveur:/app:ro
     ports:

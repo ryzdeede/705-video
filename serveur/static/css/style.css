@@ -382,3 +382,15 @@ input:disabled, select:disabled { opacity: 0.55; }
   .compte__nom small { display: none; }
   .actions--ligne { justify-content: flex-start; flex-wrap: wrap; }
 }
+
+/* ------------------------------------------------------------- statistiques */
+
+.statistiques {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0 2rem; margin-top: 1rem;
+}
+.barres th { white-space: nowrap; font-weight: 500; }
+.barres td:has(meter) { width: 100%; }
+.barres meter { width: 100%; height: 0.9rem; }
+.barres__nombre { text-align: right; font-variant-numeric: tabular-nums; }
+.apercu-affiche { width: 8rem; border-radius: var(--rayon); box-shadow: var(--ombre); }
