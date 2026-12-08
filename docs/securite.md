@@ -8,10 +8,11 @@ mesure, où elle est codée, et le test qui la vérifie.
 
 | Couche | Rôle dans la sécurité |
 |---|---|
-| Réseau | L'API n'est joignable que par le site ; le site, en déploiement segmenté, que par le frontal |
+| Réseau | L'API n'est joignable que par le site, la base que par l'API ; le site, en déploiement segmenté, que par le frontal |
 | Frontal HTTPS | Chiffre les échanges avec le navigateur ; limite les tentatives de connexion |
 | Site | Session, protection des formulaires, en-têtes du navigateur, échappement de l'affichage |
 | API | Authentification, droits, validation : c'est elle qui décide |
+| Base MongoDB | Authentification obligatoire ; l'API a un compte limité à sa base |
 | Conteneurs | Compte sans privilèges, système de fichiers en lecture seule |
 | Dépôt | Aucun secret, aucune donnée réelle |
 
@@ -24,6 +25,7 @@ par l'API.
 | Menace | Mesure | Où | Vérification |
 |---|---|---|---|
 | Un client appelle l'API en contournant le site | Sur une machine : l'API est sur un réseau Docker interne, sans port publié | `deploiement/compose.yml` | `make cloisonnement` |
+| Un client, ou le site compromis, parle directement à la base | La base n'est que sur le réseau `donnees`, partagé avec l'API seule ; aucun port publié, même en déploiement segmenté | `compose.yml`, `compose.vm-api.yml` | `make cloisonnement` |
 | Idem, sur trois machines | Pare-feu sur la VM de l'API : seule l'adresse de la VM du site est acceptée | `deploiement/scripts/pare_feu.sh` | `make fumee-segmente` |
 | Un client appelle le site en contournant le frontal HTTPS | Pare-feu sur la VM du site : seule l'adresse du frontal est acceptée | idem | idem |
 | Écoute du trafic entre le navigateur et le site | HTTPS sur le frontal, redirection de HTTP vers HTTPS, en-tête HSTS | `deploiement/proxy/site.conf.template` | |
@@ -32,7 +34,7 @@ par l'API.
 
 | Menace | Mesure | Où | Test |
 |---|---|---|---|
-| Vol du fichier des comptes | Mots de passe jamais stockés : hachage salé (scrypt) ; fichier séparé du catalogue, lisible par le seul compte de l'API | `securite.py` : `hacher()` | `test_les_mots_de_passe_ne_sont_jamais_stockes…`, `test_le_fichier_des_comptes_n_est_lisible…` |
+| Vol de la collection des comptes | Mots de passe jamais stockés : hachage salé (scrypt) ; collection séparée du catalogue | `securite.py` : `hacher()` | `test_les_mots_de_passe_ne_sont_jamais_stockes…` |
 | Recherche du mot de passe par essais | Compte bloqué 5 minutes après 5 échecs (`429`) ; limite de débit sur `/connexion` au niveau du frontal | `verifier_identifiants()` ; nginx `limit_req` | `test_blocage_apres_plusieurs_echecs` |
 | Découverte des identifiants existants | Même réponse pour « compte inconnu » et « mauvais mot de passe », avec le même temps de calcul | `verifier_identifiants()` | `test_meme_refus_pour_compte_inconnu…` |
 | Jeton forgé ou modifié | Jeton signé avec une clé secrète connue de la seule API | `creer_jeton()` | `test_jeton_falsifie_est_refuse`, `test_jeton_signe_avec_une_autre_cle…` |
@@ -40,6 +42,16 @@ par l'API.
 | Compte supprimé qui garde ses accès | Le compte et son rôle sont relus à chaque requête, pas recopiés du jeton | `utilisateur_courant()` | `test_un_compte_supprime_perd_l_acces_immediatement` |
 | Mot de passe faible | 10 caractères au minimum | `validation.py` | `test_comptes_invalides_ou_en_double` |
 | Plus personne ne peut administrer | Le dernier administrateur ne peut être ni supprimé ni rétrogradé | `comptes.py` | `test_il_reste_toujours_un_administrateur` |
+
+## Base de données
+
+| Menace | Mesure | Où | Vérification |
+|---|---|---|---|
+| Connexion anonyme à la base | Authentification obligatoire : l'image officielle l'active dès qu'un compte root est défini | `commun.yml` | `make cloisonnement` : « connexion sans mot de passe : refusée » |
+| L'API compromise efface tout | L'API se connecte avec le compte `videotheque`, limité à la lecture et l'écriture de sa base ; le compte root ne sert qu'à l'administration | `mongo/creer_compte_application.sh` | `make cloisonnement` : « aucun droit sur la base d'administration » |
+| Injection dans une requête MongoDB | La recherche est échappée (`re.escape`) avant de devenir une expression régulière ; les filtres sont construits par l'API à partir de valeurs contrôlées, jamais à partir d'un objet JSON reçu | `lister_films()` | `test_lister_rechercher_filtrer_trier` |
+| Mots de passe de la base dans le code | Tirés au hasard dans `deploiement/.env`, ignoré par git, transmis par variables d'environnement | `scripts/preparer_env.sh` | |
+| Perte des données | Volume nommé qui survit aux conteneurs ; copie à la demande | `make persistance`, `make sauvegarde` | |
 
 ## Droits (API)
 
@@ -79,16 +91,16 @@ par l'API.
 | Menace | Mesure | Où |
 |---|---|---|
 | Console de débogage exposée | gunicorn, jamais `debug=True` | `deploiement/image/demarrer.sh` |
-| Évasion ou dégâts depuis un conteneur compromis | Compte sans privilèges, même si la machine est administrée en root ; aucune capacité noyau ; pas d'élévation de privilèges | `commun.yml`, `scripts/compte_conteneurs.sh` |
-| Modification du code depuis le conteneur | Code monté en lecture seule ; système de fichiers du conteneur en lecture seule | `commun.yml`, `compose.yml` |
-| Secret dans le dépôt | Clés et mot de passe administrateur tirés au hasard au premier déploiement, dans un `.env` ignoré par git | `scripts/preparer_env.sh` |
+| Évasion ou dégâts depuis un conteneur compromis | Compte sans privilèges, même si la machine est administrée en root (MongoDB tourne directement sous son compte `mongodb`) ; aucune capacité noyau ; pas d'élévation de privilèges | `commun.yml`, `scripts/compte_conteneurs.sh` |
+| Modification du code depuis le conteneur | Code monté en lecture seule ; système de fichiers du conteneur en lecture seule (le seul endroit inscriptible est le volume de la base) | `commun.yml`, `compose.yml` |
+| Secret dans le dépôt | Clés, mot de passe administrateur et mots de passe MongoDB tirés au hasard au premier déploiement, dans un `.env` ignoré par git | `scripts/preparer_env.sh` |
 | Secret diffusé inutilement | En déploiement segmenté, chaque VM ne reçoit que ses propres secrets | `scripts/deployer_segmente.sh` |
-| Données réelles dans le dépôt | `API/donnees/` est ignoré par git | `.gitignore` |
+| Données réelles dans le dépôt | Elles sont dans le volume Docker de la base ; les copies (`deploiement/sauvegardes/`) sont ignorées par git | `.gitignore` |
 
 ## Traçabilité
 
 Chaque écriture, chaque connexion réussie et chaque connexion refusée est
-consignée dans le journal de l'API : date, utilisateur, opération, ressource,
+consignée dans la collection `journal` : date, utilisateur, opération, ressource,
 identifiant de requête. Aucun mot de passe n'y figure. L'administrateur le
 consulte depuis le site.
 
@@ -98,4 +110,4 @@ consulte depuis le site.
 
 Voir « Limites connues » dans [choix_techniques.md](choix_techniques.md) :
 échanges en clair sans le frontal HTTPS et entre les VM, certificat auto-signé, jeton non révocable
-avant expiration, blocage de compte détournable.
+avant expiration, blocage de compte détournable, base sans réplication.

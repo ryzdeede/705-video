@@ -1,24 +1,36 @@
 # API de la vidéothèque
 
-Tiers d'accès aux données : une API REST (Flask) sur un stockage en fichiers
-JSON. C'est le seul composant qui touche aux données ; le site web et les
-scripts passent par ses routes HTTP.
+Tiers d'accès aux données : une API REST (Flask) sur une base MongoDB. C'est le
+seul composant qui parle à la base ; le site web et les scripts passent par ses
+routes HTTP, en JSON.
 
 ## Contenu
 
 | Élément | Rôle |
 |---|---|
 | `app.py` | Point d'entrée chargé par gunicorn |
-| `videotheque_api/stockage.py` | Fichier JSON sous verrou, écriture atomique, sauvegarde |
+| `videotheque_api/base.py` | Connexion à MongoDB, index, réécriture sans perte (contrôle de version) |
 | `videotheque_api/films.py` | Routes des films, exemplaires et prêts |
 | `videotheque_api/comptes.py` | Routes des jetons, comptes et journal |
+| `videotheque_api/statistiques.py` | Totaux du catalogue |
 | `videotheque_api/securite.py` | Mots de passe, jetons signés, rôles |
 | `videotheque_api/validation.py` | Contrôle des données reçues |
 | `videotheque_api/idempotence.py` | Un `POST` rejoué ne crée pas deux fois |
 | `videotheque_api/journal.py` | Trace de chaque écriture |
-| `donnees/` | Fichiers JSON à l'exécution (jamais dans git) |
-| `jeu_demo/`, `scripts/` | Jeu de démonstration et scripts clients |
+| `jeu_demo/films.json` | Le fichier de la vidéothèque de démonstration |
+| `scripts/charger_demo.py` | Envoie ce fichier à l'API, film par film |
+| `scripts/demo_concurrence.py` | Montre les mises à jour perdues sans contrôle de version |
 | `tests/` | Tests unitaires |
+
+## Données dans MongoDB
+
+```text
+videotheque                      la base
+├── films                        un document par film, ses exemplaires et leurs prêts dedans
+├── utilisateurs                 un document par compte (_id = identifiant)
+├── idempotence                  réponses mémorisées des POST, effacées au bout de 24 h
+└── journal                      une entrée par écriture
+```
 
 ## Routes
 
@@ -41,12 +53,18 @@ film demande la version lue (`If-Match`).
 
 ## Lancer sans Docker
 
+Il faut un MongoDB joignable, par exemple :
+
+```bash
+docker run -d --rm --name mongo-essai -p 127.0.0.1:27017:27017 mongo:8.0
+```
+
 ```bash
 pip install -r requirements.txt
 ```
 
 ```bash
-CLE_JETONS=$(openssl rand -hex 32) ADMIN_IDENTIFIANT=admin ADMIN_MOT_DE_PASSE=changez-moi-vite gunicorn --bind 127.0.0.1:5000 app:app
+MONGO_URL=mongodb://127.0.0.1:27017 CLE_JETONS=$(openssl rand -hex 32) ADMIN_IDENTIFIANT=admin ADMIN_MOT_DE_PASSE=changez-moi-vite gunicorn --bind 127.0.0.1:5000 app:app
 ```
 
 Dans un autre terminal :
@@ -63,19 +81,28 @@ ADMIN_MOT_DE_PASSE=changez-moi-vite python scripts/charger_demo.py
 
 | Variable | Rôle | Défaut |
 |---|---|---|
+| `MONGO_URL` | Adresse de MongoDB, avec le compte de l'application | obligatoire |
+| `MONGO_BASE` | Nom de la base | `videotheque` |
 | `CLE_JETONS` | Clé qui signe les jetons (32 caractères au moins) | obligatoire |
-| `REPERTOIRE_DONNEES` | Répertoire des fichiers JSON | `donnees` |
 | `ADMIN_IDENTIFIANT`, `ADMIN_MOT_DE_PASSE` | Compte créé au premier démarrage | aucun |
 | `DUREE_JETON_S` | Durée de vie d'un jeton | `3600` |
 
 ## Tests
 
+Sans serveur, sur mongomock (les tests de concurrence sont alors sautés) :
+
 ```bash
 python -m pytest
 ```
 
+Sur un vrai MongoDB (base `videotheque_tests`, vidée à chaque test) :
+
 ```bash
-python scripts/demo_verrou.py
+MONGO_URL_TESTS=mongodb://127.0.0.1:27017 python -m pytest
 ```
 
-Le second montre, chiffres à l'appui, ce que le verrou du stockage évite.
+```bash
+MONGO_URL=mongodb://127.0.0.1:27017 python scripts/demo_concurrence.py
+```
+
+Le dernier montre, chiffres à l'appui, ce que le contrôle de version évite.

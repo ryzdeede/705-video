@@ -1,6 +1,6 @@
 # Démonstrations
 
-Sept scénarios courts, reproductibles, qui montrent chacun une propriété du
+Huit scénarios courts, reproductibles, qui montrent chacun une propriété du
 système. Tous partent de la pile lancée sur une machine avec des films :
 
 ```bash
@@ -35,18 +35,20 @@ Le mot de passe du compte `admin` est dans `deploiement/.env`.
 La même situation, jouée automatiquement avec douze clients simultanés :
 
 ```bash
-cd deploiement && docker compose run --rm --no-deps -T api python -m pytest tests/test_concurrence.py -v
+cd deploiement && docker compose exec -T api sh -c 'MONGO_URL_TESTS="$MONGO_URL" python -m pytest tests/test_concurrence.py -v'
 ```
 
-## 3. À quoi sert le verrou
+## 3. À quoi sert le numéro de version dans la base
 
-**Ce que ça montre :** sans verrou, des écritures concurrentes se perdent.
+**Ce que ça montre :** sans contrôle de version, des écritures concurrentes se perdent.
 
 ```bash
-cd deploiement && docker compose exec -T api python scripts/demo_verrou.py
+make concurrence
 ```
 
-Résultat attendu : 400 sur 400 avec le verrou, nettement moins sans (le chiffre varie d'une exécution à l'autre).
+Huit processus ajoutent chacun 50 fois 1 au même document MongoDB. Résultat
+attendu : 400 sur 400 avec le contrôle, nettement moins sans (le chiffre varie
+d'une exécution à l'autre ; entre 110 et 250 lors de nos essais).
 
 ## 4. L'API tombe
 
@@ -66,17 +68,22 @@ cd deploiement && docker compose start api
 
 4. Recharger : le bandeau disparaît, les données sont intactes.
 
+Même chose en arrêtant la base au lieu de l'API (`docker compose stop mongo`) :
+l'API répond `503`, et le site passe en mode dégradé de la même façon.
+
 ## 5. Le cloisonnement réseau
 
-**Ce que ça montre :** seul le site peut joindre l'API.
+**Ce que ça montre :** seul le site peut joindre l'API, seule l'API la base.
 
 ```bash
 make cloisonnement
 ```
 
-Les quatre vérifications : le site joint l'API ; l'API n'a aucun port publié ;
-un conteneur placé sur le réseau des clients ne la joint pas, ni par son nom
-ni par son adresse IP.
+Les huit vérifications : le site joint l'API ; ni l'API ni la base n'ont de
+port publié ; un conteneur placé sur le réseau des clients ne joint pas l'API,
+ni par son nom ni par son adresse IP ; le site ne joint pas la base ; la base
+refuse une connexion sans mot de passe ; le compte de l'API n'a aucun droit sur
+la base d'administration.
 
 Sur trois machines, après `make pare-feu` :
 
@@ -121,6 +128,26 @@ Image, tests dans les conteneurs, démarrage, test de fumée, cloisonnement ; le
 films ajoutés avant l'arrêt sont toujours là. Sur GitHub, l'onglet « Actions »
 montre la même séquence rejouée à chaque envoi.
 
+## 8. Ce qu'il y a dans la base
+
+**Ce que ça montre :** la hiérarchie base / collections / documents du cours.
+
+```bash
+make base
+```
+
+Puis, dans le shell MongoDB :
+
+```javascript
+show collections
+db.films.findOne({titre: "Pulp Fiction"})
+db.films.getIndexes()
+db.journal.find().sort({date: -1}).limit(3)
+```
+
+Un film est un document qui contient ses exemplaires et leurs prêts ; les index
+portent les règles d'unicité.
+
 ## Les tests comme démonstrations
 
 Les tests de bout en bout lancent les deux tiers pour de vrai et rejouent les
@@ -128,7 +155,11 @@ scénarios 2 et 4, ainsi que l'envoi en double d'un formulaire et vingt
 écritures simultanées :
 
 ```bash
-python -m pytest tests_integration -v -p no:cacheprovider
+docker run -d --rm --name mongo-tests -p 127.0.0.1:27017:27017 mongo:8.0
+```
+
+```bash
+MONGO_URL_TESTS=mongodb://127.0.0.1:27017 python -m pytest tests_integration -v -p no:cacheprovider
 ```
 
 (avec les dépendances de `API/requirements.txt` installées).
@@ -140,7 +171,7 @@ python -m pytest tests_integration -v -p no:cacheprovider
 | 1 min 30 | Le problème et le modèle : film, exemplaire, prêt | Diagramme de `modelisation.md` §3, puis scénario 1 |
 | 1 min 30 | Les acteurs, leur rôle et leur charge ; qui parle à qui | Schéma général, tableau des acteurs |
 | 1 min 30 | Parcours dans l'application : catalogue, fiche, ajout, prêt | Le site |
-| 1 min 30 | Écritures concurrentes : verrou et version | Scénarios 3 puis 2 |
+| 1 min 30 | Écritures concurrentes : version dans la base et dans le client | Scénarios 3 puis 2 |
 | 1 min | Panne d'un tiers | Scénario 4 |
 | 1 min | Sécurité par couche | Scénario 6, tableau de `securite.md` |
 | 1 min | Une machine, puis trois : ce qui change et ce qui ne change pas | Schémas réseau, scénario 5 |

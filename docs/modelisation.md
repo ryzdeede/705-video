@@ -4,11 +4,24 @@ Ce document répond aux parties « Modélisation » et « Implémentation » du 
 RT0705. Le vocabulaire est celui du cours : acteurs, rôles, charge, modèle
 d'échanges, modèle d'exécution.
 
-## 1. Fonctionnalités
+## 1. Personas et fonctionnalités
 
 La vidéothèque est une collection de films, dont chacun peut exister sous
 plusieurs formes : des disques rangés sur des étagères et des fichiers sur un
 disque réseau. Elle est partagée : on y prête des disques.
+
+### Les personas
+
+Trois personnes types, qui couvrent les trois niveaux d'accès. Chaque
+fonctionnalité répond au besoin de l'une d'elles.
+
+| Persona | Qui c'est | Ce qu'elle ou il veut | Ce qui compte pour elle ou lui |
+|---|---|---|---|
+| **Léa**, 22 ans, adhérente (visiteuse, sans compte) | Étudiante, passe le soir depuis son téléphone | Savoir si un film est dans la collection, sur quel support, et s'il est disponible avant de se déplacer | Une recherche tolérante (« amelie » trouve « Amélie »), une page lisible sur mobile. Elle n'a pas à voir qui a emprunté quoi. |
+| **Marc**, 35 ans, gestionnaire | Tient le comptoir, enregistre les entrées de films et les prêts | Ajouter un film vite, sans tout retaper ; prêter et récupérer les disques ; voir les retards | Ne pas perdre une saisie si un collègue modifie le même film ; ne pas créer deux fois le même exemplaire en double-cliquant ; continuer à renseigner les adhérents si le serveur tombe. |
+| **Sophie**, 48 ans, administratrice | Responsable de la vidéothèque | Créer et retirer les comptes des gestionnaires ; savoir qui a fait quoi ; avoir une vue chiffrée de la collection | Qu'un compte retiré perde l'accès tout de suite ; qu'aucun mot de passe ne soit lisible, même par elle. |
+
+### Ce que chacun peut faire
 
 | Qui | Ce qu'il peut faire |
 |---|---|
@@ -16,11 +29,16 @@ disque réseau. Elle est partagée : on y prête des disques.
 | **Gestionnaire** | Tout ce que fait le visiteur, plus : ajouter, modifier, supprimer un film ; ajouter, modifier, supprimer un exemplaire ; prêter un exemplaire physique, prolonger le prêt, enregistrer le retour ; consulter les prêts en cours et les retards. |
 | **Administrateur** | Tout ce que fait le gestionnaire, plus : créer et supprimer des comptes ; consulter le journal des opérations. |
 
+Le visiteur voit aussi la page de statistiques (totaux seulement). Le
+gestionnaire peut remplir la fiche d'un film depuis Internet (TMDb, ou
+Wikidata) au lieu de la saisir.
+
 Fonctionnalités transverses, qui ne sont pas des écrans mais des garanties :
 
 - deux personnes qui modifient le même film ne s'écrasent pas : la seconde est prévenue ;
 - un formulaire envoyé deux fois ne crée pas deux fois la ressource ;
-- si le service de données tombe, le catalogue reste consultable en lecture seule ;
+- le même film ne peut pas être enregistré deux fois ;
+- si le service de données ou la base tombe, le catalogue reste consultable en lecture seule ;
 - chaque écriture est tracée (qui, quand, quoi).
 
 ## 2. Acteurs et schéma général
@@ -33,31 +51,33 @@ Fonctionnalités transverses, qui ne sont pas des écrans mais des garanties :
 | **Frontal HTTPS** (nginx, déploiement segmenté) | Sécurité des échanges | Chiffrement TLS, limitation des tentatives de connexion | Ne connaît ni les données ni l'application : il relaie. |
 | **Site web** (Flask + Jinja, tiers présentation) | Mise en forme des résultats, mise en forme des échanges | Calcul des pages ; traduction formulaire HTML ↔ JSON ; session de l'utilisateur ; gestion des pannes de l'API | Ne stocke aucune donnée métier, ne décide d'aucun droit, ne valide pas les données : il transmet et affiche. |
 | **API REST** (Flask, tiers d'accès aux données) | Accès aux données, traitement | Règles métier, validation, contrôle des droits, cohérence des écritures concurrentes, journal | Ne produit aucun HTML ; ne garde aucune session. |
-| **Stockage** (fichiers JSON) | Organisation et persistance des données | Conservation sur disque | Aucun traitement : seul le code de l'API y touche. |
-| **Scripts clients** (jeu de démonstration) | Autre client de l'API | Appels HTTP | Ne touchent pas aux fichiers : ils passent par l'API comme le site. |
+| **Base MongoDB** (source de données) | Organisation et gestion des données | Stockage des documents, index (unicité, effacement automatique), atomicité de l'écriture d'un document | Aucune règle métier ; n'est joignable que par l'API, avec un compte limité à sa base. |
+| **Sources externes** (TMDb, Wikidata) | Fournisseurs de fiches de films | Recherche d'un titre, fiche détaillée | Ne reçoivent que le titre cherché ; seul le site les appelle. |
+| **Scripts clients** (jeu de démonstration, curl) | Autres clients de l'API | Appels HTTP | Ne touchent pas à la base : ils passent par l'API comme le site. |
 
 Le découpage suit le modèle WEB du cours : le navigateur visualise, un serveur
-met en forme, une source de données organise. La différence avec le modèle à
-deux serveurs du cours est que la source de données n'est pas interrogée
-directement : elle est enveloppée dans un service REST, qui est le seul point
-d'entrée vers les données.
+met en forme, une source de données organise. La source de données (MongoDB)
+n'est pas interrogée directement par le site : elle est enveloppée dans un
+service REST, qui est le seul point d'entrée vers les données.
 
 ### Schéma général
 
 ```mermaid
 flowchart LR
-    U([Visiteur, gestionnaire,<br>administrateur])
+    U([Léa, Marc, Sophie])
     N[Navigateur<br><i>tiers client</i>]
     S[Site web Flask + Jinja<br><i>tiers présentation</i>]
     A[API REST Flask<br><i>tiers d'accès aux données</i>]
-    F[(Fichiers JSON)]
-    C[Script client<br>jeu de démonstration]
+    M[(MongoDB)]
+    C[Script client<br>jeu de démonstration, curl]
+    T[TMDb / Wikidata]
 
     U --> N
     N -- "HTTP(S) : pages HTML,<br>formulaires" --> S
     S -- "HTTP : JSON<br>+ jeton, version, clé" --> A
     C -- "HTTP : JSON" --> A
-    A -- "lecture, écriture<br>sous verrou" --> F
+    A -- "protocole MongoDB :<br>documents BSON" --> M
+    S -. "HTTPS : JSON<br>(import d'un film)" .-> T
 ```
 
 ### Échanges de données entre les acteurs
@@ -68,7 +88,18 @@ flowchart LR
 | Site → navigateur | idem | HTML, CSS | Pages calculées |
 | Site → API | HTTP | JSON, UTF-8 | Objets à créer ou modifier ; en-têtes : jeton d'accès, version lue, clé d'idempotence, identifiant de requête |
 | API → site | HTTP | JSON, UTF-8 | Ressources, ou erreur structurée ; en-têtes : `ETag`, `Location` |
-| API ↔ fichiers | Système de fichiers | JSON, UTF-8 | Catalogue, comptes, journal |
+| API ↔ MongoDB | Protocole MongoDB sur TCP (port 27017), compte authentifié | BSON (JSON binaire) | Documents : films, comptes, clés d'idempotence, journal |
+| Site → TMDb / Wikidata | HTTPS | JSON | Titre cherché, puis identifiant du film choisi |
+
+### Qui interagit avec quoi
+
+| | Site | API | MongoDB | TMDb / Wikidata |
+|---|---|---|---|---|
+| **Léa** (navigateur) | consulte | jamais directement | jamais | jamais |
+| **Marc** (navigateur) | consulte, saisit, prête | jamais directement | jamais | jamais directement (le site importe pour lui) |
+| **Sophie** (navigateur) | tout, plus comptes et journal | jamais directement | jamais | jamais |
+| **Site** | | appelle (JSON) | injoignable (réseau à part) | appelle pour l'import |
+| **API** | répond | | seule à y accéder | jamais (reste sur le réseau interne) |
 
 ## 3. Données du système
 
@@ -220,20 +251,66 @@ information interne.
 
 ### Hiérarchie des données stockées
 
-Tout est dans le répertoire de données de l'API (`API/donnees/`), jamais dans
-le dépôt git.
+Les données vivent dans MongoDB, une base orientée documents (cours, chap. II) :
+une **base**, qui contient des **collections**, qui contiennent des
+**documents**. Chaque document a un identifiant unique, `_id`.
 
-| Fichier | Contenu | Remarque |
+```text
+videotheque                      la base
+├── films                        un document par film
+│     └── { _id, titre, …, exemplaires: [ { …, pret: { … } } ] }
+├── utilisateurs                 un document par compte, _id = identifiant
+├── idempotence                  réponses mémorisées des POST, effacées au bout de 24 h
+└── journal                      une entrée par écriture
+```
+
+| Collection | Un document | Index (règles tenues par MongoDB) |
 |---|---|---|
-| `videotheque.json` | `{"schema": 1, "films": [ … ]}` | Un document par film, ses exemplaires imbriqués, le prêt imbriqué dans l'exemplaire : logique « orientée document » |
-| `utilisateurs.json` | `{"schema": 1, "utilisateurs": [ … ]}` | Fichier séparé : données plus sensibles, lisible par le seul compte de l'API |
-| `journal.jsonl` | Une opération par ligne | Ajout en fin de fichier uniquement |
-| `idempotence.json` | Réponses mémorisées par clé | Purgé après 24 h |
-| `*.verrou`, `*.sauvegarde` | Fichiers techniques | Verrou d'écriture ; version précédente |
+| `films` | Un film, ses exemplaires imbriqués, le prêt imbriqué dans l'exemplaire | Unique sur (`titre_cle`, `annee`) : pas de doublon ; tri par date d'ajout |
+| `utilisateurs` | Un compte : rôle, hachage du mot de passe, compteur d'échecs | `_id` = identifiant : unique par nature |
+| `idempotence` | Clé, état (en cours, terminée), réponse mémorisée, date | TTL sur `date` : MongoDB efface seul les clés de plus de 24 h |
+| `journal` | Qui, quand, quoi, identifiant de la requête | Tri par date ; on n'y fait que des ajouts |
 
-Les exemplaires sont imbriqués dans le film plutôt que rangés dans une
-collection à part : un exemplaire n'existe pas sans son film, on les lit
-toujours ensemble, et un film entier se lit et s'écrit en une seule opération.
+Un film tel qu'il est rangé dans la collection `films` :
+
+```json
+{
+  "_id": "f3a9c1e07",
+  "version": 4,
+  "titre": "Pulp Fiction",
+  "titre_cle": "pulp fiction",
+  "recherche": "pulp fiction quentin tarantino john travolta uma thurman",
+  "annee": 1994,
+  "realisateur": {"nom": "Tarantino", "prenom": "Quentin"},
+  "acteurs": [{"nom": "Travolta", "prenom": "John"}, {"nom": "Thurman", "prenom": "Uma"}],
+  "genres": ["policier", "drame"],
+  "exemplaires": [
+    {"id": "e7b21c9d0", "support": "bluray", "etat": "bon", "emplacement": "Étagère B2",
+     "note": null, "pret": {"emprunteur": "Bruno Martin", "date_pret": "2026-11-10",
+                            "retour_prevu": "2026-11-24", "enregistre_par": "alice"}},
+    {"id": "e04f6a2c1", "support": "numerique", "etat": "bon",
+     "emplacement": "/nas/films/pulp_fiction_1994.mkv", "note": "VOST français", "pret": null}
+  ],
+  "cree_le": "2026-11-10T09:00:00+00:00", "modifie_le": "2026-11-10T09:12:41+00:00",
+  "modifie_par": "alice"
+}
+```
+
+`titre_cle` et `recherche` sont recalculés par l'API à chaque écriture : le
+premier porte l'index d'unicité, le second sert à la recherche sans accents. Ils
+ne sortent jamais de l'API (la représentation renvoyée est une liste blanche).
+
+**Pourquoi imbriquer les exemplaires dans le film**, plutôt que de les ranger
+dans une collection à part comme on le ferait avec des tables : un exemplaire
+n'existe pas sans son film, on les lit toujours ensemble, et un film entier se
+lit et s'écrit en une seule opération. Surtout, MongoDB garantit qu'une
+écriture sur **un** document est atomique : ajouter un exemplaire ou enregistrer
+un prêt ne demande aucune transaction sur plusieurs documents.
+
+Le fichier JSON du sujet est toujours là : `API/jeu_demo/films.json` décrit la
+vidéothèque de démonstration, et `scripts/charger_demo.py` l'envoie à l'API
+(`make demo`). La page de test `/tp/videotheque` du site lit, elle, un fichier
+JSON local, comme le demande le sujet pour valider le conteneur.
 
 ## 4. Modèle d'exécution et échanges
 
@@ -248,13 +325,15 @@ toujours ensemble, et un film entier se lit et s'écrit en une seule opération.
 - **Session côté présentation.** Le seul état « de session » est le cookie
   signé du site (identité, rôle, jeton). Le site ne garde rien en mémoire entre
   deux requêtes : on peut multiplier ses processus.
-- **Données rémanentes côté API.** L'état durable du système est dans les
-  fichiers JSON : c'est une rémanence globale, partagée par tous les clients.
+- **Données rémanentes dans la base.** L'état durable du système est dans
+  MongoDB : c'est une rémanence globale, partagée par tous les clients. L'API
+  elle-même ne garde rien entre deux requêtes.
 - **Serveurs concurrents.** Chaque tiers tourne dans gunicorn avec plusieurs
   processus (workers). Deux requêtes peuvent donc être traitées en même temps,
-  y compris deux écritures sur le même film. D'où les deux protections du
-  stockage : un verrou de fichier (une écriture à la fois) et un numéro de
-  version (on ne modifie que ce qu'on a lu).
+  y compris deux écritures sur le même film. D'où un numéro de version sur
+  chaque film, contrôlé à deux niveaux : entre le client et l'API (`If-Match`),
+  et entre l'API et la base (une réécriture n'est acceptée que si la version
+  n'a pas changé depuis la lecture).
 
 ### Consultation du catalogue
 
@@ -263,19 +342,20 @@ sequenceDiagram
     participant N as Navigateur
     participant S as Site
     participant A as API
-    participant F as Fichiers JSON
+    participant M as MongoDB
 
     N->>S: GET /films?q=pulp
     S->>A: GET /api/v1/films?q=pulp
-    A->>F: lecture (sans verrou)
-    F-->>A: catalogue
+    A->>M: find({"recherche": /pulp/}).sort(titre)
+    M-->>A: documents correspondants
     A-->>S: 200 {"films": [...], "total": 1}
     Note over S: calcul de la page (Jinja)
     S-->>N: 200 page HTML
 ```
 
-À la réception, l'API filtre et trie, puis retire de la réponse ce que
-l'appelant n'a pas le droit de voir. Le site ne fait que mettre en forme.
+À la réception, l'API traduit les paramètres en requête MongoDB (filtre et
+tri), puis retire de la réponse ce que l'appelant n'a pas le droit de voir. Le
+site ne fait que mettre en forme.
 
 ### Création d'un film
 
@@ -284,15 +364,16 @@ sequenceDiagram
     participant N as Navigateur
     participant S as Site
     participant A as API
-    participant F as Fichiers JSON
+    participant M as MongoDB
 
     N->>S: POST /films/nouveau (formulaire, jeton CSRF, clé)
     Note over S: contrôle du jeton CSRF<br>formulaire -> objet JSON
     S->>A: POST /api/v1/films (JSON)<br>Authorization, Idempotency-Key
-    Note over A: jeton valide ? rôle suffisant ?<br>clé déjà vue ? données valides ?
-    A->>F: verrou, lecture
-    Note over A: doublon ? sinon nouvel id, version 1
-    A->>F: écriture atomique, déverrouillage
+    Note over A: jeton valide ? rôle suffisant ?<br>données valides ?
+    A->>M: insert_one(clé d'idempotence)
+    Note over M: _id unique : une seule<br>requête réserve la clé
+    A->>M: insert_one(film, version 1)
+    Note over M: index unique (titre, année) :<br>doublon refusé ici
     A-->>S: 201 film, Location, ETag "1"
     S-->>N: 302 vers /films/<id>
 ```
@@ -300,7 +381,9 @@ sequenceDiagram
 Réponses possibles et réaction du site : `400` (données invalides : le
 formulaire est réaffiché avec les messages de l'API sous les champs), `409`
 (doublon : lien vers la fiche existante), `401` (jeton expiré : retour à la
-connexion).
+connexion). Le doublon n'est pas cherché avant l'insertion (« vérifier puis
+insérer » laisserait passer deux requêtes simultanées) : c'est l'index unique
+de MongoDB qui le refuse.
 
 ### Modification simultanée par deux personnes
 
@@ -337,6 +420,30 @@ Rien n'est écrasé. Bob voit ce qu'Alice a enregistré, ce que lui avait saisi,
 et choisit : remplacer en connaissance de cause (le formulaire porte maintenant
 la version 4) ou abandonner.
 
+Dans l'API, la réécriture du document suit le même principe, entre deux
+processus qui traitent deux requêtes au même instant :
+
+```mermaid
+sequenceDiagram
+    participant P1 as Processus 1
+    participant P2 as Processus 2
+    participant M as MongoDB
+
+    P1->>M: find_one(_id f1) : version 4
+    P2->>M: find_one(_id f1) : version 4
+    P1->>M: replace_one({_id f1, version 4}, version 5)
+    M-->>P1: 1 document remplacé
+    P2->>M: replace_one({_id f1, version 4}, version 5)
+    M-->>P2: 0 document remplacé (la version est 5)
+    P2->>M: relit : version 5, rejoue sa modification
+    P2->>M: replace_one({_id f1, version 5}, version 6)
+    M-->>P2: 1 document remplacé
+```
+
+Les deux modifications sont dans la base. Sans le filtre sur la version, la
+seconde écriture aurait effacé la première (`make concurrence` le montre :
+huit processus, 400 ajouts, plus d'un sur deux perdus sans contrôle).
+
 ### Panne de l'API
 
 ```mermaid
@@ -353,6 +460,9 @@ sequenceDiagram
     S-->>N: 200 catalogue en lecture seule,<br>bandeau « mode dégradé »
 ```
 
+Si c'est MongoDB qui est arrêté, l'API répond `503 base_indisponible` (au bout
+de 3 secondes au plus) et le site réagit de la même façon.
+
 Le site borne chaque appel par un délai, ne rejoue que les requêtes sans danger
 (`GET`, `PUT`, `DELETE`, et `POST` muni d'une clé d'idempotence), puis abandonne
 proprement. Pour une lecture du catalogue, il se replie sur la dernière liste
@@ -366,29 +476,34 @@ que l'opération a peut-être été enregistrée avant la coupure.
 | Voir le catalogue | `GET /films` | Filtre, trie, masque selon l'appelant |
 | Voir un film | `GET /films/<id>` | Lit, masque, renvoie `ETag` |
 | Se connecter | `POST /jetons` | Vérifie le mot de passe, compte les échecs, délivre un jeton signé |
-| Ajouter un film | `POST /films` | Droits, validation, doublon, création sous verrou |
-| Modifier un film | `GET /films/<id>` puis `PUT /films/<id>` + `If-Match` | Droits, validation, comparaison de version, écriture sous verrou |
+| Ajouter un film | `POST /films` | Droits, validation, insertion (l'index unique refuse un doublon) |
+| Modifier un film | `GET /films/<id>` puis `PUT /films/<id>` + `If-Match` | Droits, validation, comparaison de version, réécriture conditionnelle |
 | Supprimer un film | `DELETE /films/<id>` + `If-Match` | Droits, version, refus si un exemplaire est prêté |
-| Ajouter un exemplaire | `GET /films/<id>` puis `POST /films/<id>/exemplaires` | Droits, validation, ajout sous verrou, version du film + 1 |
+| Ajouter un exemplaire | `GET /films/<id>` puis `POST /films/<id>/exemplaires` | Droits, validation, ajout dans le document du film, version + 1 |
 | Prêter | `PUT …/exemplaires/<id>/pret` | Droits, support physique ?, déjà prêté à un autre ? |
 | Rendre | `DELETE …/exemplaires/<id>/pret` | Droits, efface le prêt |
-| Voir les prêts | `GET /prets` | Droits, parcours du catalogue |
+| Voir les prêts | `GET /prets` | Droits, recherche des films dont un exemplaire porte un prêt |
 | Gérer les comptes | `GET`, `POST`, `DELETE /utilisateurs` | Rôle admin, hachage du mot de passe |
 
 ## 5. Architecture générale
 
 ### Éléments système
 
-- **Une seule image Docker** (`videotheque-flask`) : Python 3.12, Flask,
-  gunicorn, et l'arborescence d'une application Flask (`/app`, `/app/templates`,
-  `/app/static`). Le code n'est pas dans l'image : il est monté depuis l'hôte.
-- **Deux conteneurs** instancient cette image : `api` (monte `API/` dans `/app`
-  et `API/donnees/` dans `/donnees`) et `web` (monte `serveur/` dans `/app`).
-- Les conteneurs tournent sous un compte sans privilèges, avec un système de
-  fichiers en lecture seule ; seul `/donnees` est inscriptible, et seulement
-  dans le conteneur de l'API.
-- Les deux conteneurs sont créés de façon coordonnée par `docker compose` : le
-  site n'est démarré qu'une fois l'API déclarée en bonne santé.
+- **Une image Docker utilisateur** (`videotheque-flask`) : Python 3.12, Flask,
+  gunicorn, le pilote MongoDB, et l'arborescence d'une application Flask
+  (`/app`, `/app/templates`, `/app/static`). Le code n'est pas dans l'image : il
+  est monté depuis l'hôte, comme le demande le sujet.
+- **Deux conteneurs** instancient cette image : `api` (monte `API/` dans `/app`)
+  et `web` (monte `serveur/` dans `/app`).
+- **Un conteneur `mongo`**, image officielle MongoDB 8. Ses données sont dans le
+  volume nommé `donnees-mongo`, qui survit à la suppression des conteneurs. Au
+  premier démarrage, un script crée le compte de l'application (lecture et
+  écriture sur la base `videotheque` seulement).
+- Tous les conteneurs tournent sous un compte sans privilèges, sans aucune
+  capacité noyau, avec un système de fichiers en lecture seule. Le seul endroit
+  où l'on écrit sur disque est le volume de la base.
+- Les trois conteneurs sont créés de façon coordonnée par `docker compose` :
+  l'API attend que la base soit en bonne santé, le site attend l'API.
 
 ### Éléments réseau, sur une machine
 
@@ -396,22 +511,25 @@ que l'opération a peut-être été enregistrée avant la coupure.
 flowchart LR
     N[Navigateur]
     subgraph VM["Machine virtuelle (hôte Docker)"]
-        subgraph frontal["réseau Docker « frontal »"]
-            W["conteneur web<br>port 5000"]
-        end
-        subgraph interne["réseau Docker « interne » (sans sortie)"]
-            A["conteneur api<br>port 5000"]
-        end
-        D[("API/donnees/<br>fichiers JSON")]
+        W["conteneur web<br>port 5000"]
+        A["conteneur api<br>port 5000"]
+        M["conteneur mongo<br>port 27017"]
+        V[("volume<br>donnees-mongo")]
     end
-    N -- "port 8080 publié" --> W
-    W -- "http://api:5000" --> A
-    A --- D
+    N -- "port 8080 publié<br>réseau « frontal »" --> W
+    W -- "http://api:5000<br>réseau « interne »" --> A
+    A -- "mongodb://mongo:27017<br>réseau « donnees »" --> M
+    M --- V
 ```
 
-Le conteneur `web` est branché sur les deux réseaux ; le conteneur `api`
-seulement sur le réseau interne, et aucun de ses ports n'est publié sur l'hôte.
-Un client ne peut donc joindre que le site.
+| Réseau | Qui y est branché | Sortie vers l'extérieur |
+|---|---|---|
+| `frontal` | web (et le frontal HTTPS s'il est lancé) | oui : c'est là qu'arrivent les clients |
+| `interne` | web, api | non (`internal: true`) |
+| `donnees` | api, mongo | non (`internal: true`) |
+
+Seul le port du site est publié sur l'hôte. Chaque conteneur ne joint que son
+voisin : un client ne joint que le site, le site ne joint pas la base.
 
 ### Éléments réseau, sur trois machines
 
@@ -426,18 +544,18 @@ flowchart LR
     end
     subgraph VM3["VM 3 : données"]
         A["conteneur api<br>port 5000"]
-        D[("fichiers JSON")]
+        M[("conteneur mongo<br>non publié")]
     end
     N -- "HTTPS 443" --> P
     P -- "HTTP 5000<br>pare-feu : VM 1 seulement" --> W
     W -- "HTTP 5000, JSON<br>pare-feu : VM 2 seulement" --> A
-    A --- D
+    A -- "réseau Docker interne" --> M
 ```
 
 Le code et l'image sont les mêmes que sur une machine. Ce qui change tient en
 trois variables de configuration : l'adresse de l'API vue du site (`API_URL`),
 et l'adresse sur laquelle chaque conteneur écoute. Chaque VM ne reçoit que son
-tiers : la VM du site n'a ni le code de l'API ni les données.
+tiers : la VM du site n'a ni le code de l'API ni la base.
 
 Le détail du déploiement est dans [deploiement.md](deploiement.md).
 
@@ -489,6 +607,7 @@ Sens des codes d'erreur :
 | 412 | La version envoyée (`If-Match`) n'est plus la bonne : quelqu'un a modifié entre-temps |
 | 428 | Modification demandée sans indiquer la version lue |
 | 429 | Trop de tentatives de connexion : compte bloqué quelques minutes |
+| 503 | La base de données ne répond pas : problème passager, réessayer (`Retry-After`) |
 
 En-têtes utilisés, en plus des en-têtes HTTP habituels :
 

@@ -2,7 +2,7 @@
 
 Deux façons de déployer la même application, dans l'ordre conseillé :
 
-1. **sur une machine** : les deux conteneurs sur le même hôte Docker ;
+1. **sur une machine** : les trois conteneurs (site, API, MongoDB) sur le même hôte Docker ;
 2. **sur trois machines** : un tiers par machine virtuelle, avec un pare-feu
    entre les tiers.
 
@@ -47,11 +47,17 @@ copier le dossier depuis son poste (`scp -r 705v2 etudiant@<machine>:`).
 `make demarrer` enchaîne :
 
 1. création de `deploiement/.env` avec des secrets tirés au hasard (la première fois) ;
-2. construction de l'image `videotheque-flask` ;
-3. tests unitaires des deux tiers, exécutés dans des conteneurs ;
-4. démarrage coordonné : l'API d'abord, le site quand l'API est en bonne santé ;
+2. construction de l'image `videotheque-flask` (MongoDB utilise l'image officielle) ;
+3. tests unitaires des deux tiers, exécutés dans des conteneurs ; ceux de l'API
+   parlent au vrai MongoDB, dans une base de test séparée ;
+4. démarrage coordonné : la base d'abord, l'API quand la base est en bonne
+   santé, le site quand l'API l'est ;
 5. test de fumée : le site répond, joint l'API, protège ses pages de gestion ;
-6. preuve du cloisonnement : l'API n'est joignable que par le site.
+6. preuve du cloisonnement : l'API n'est joignable que par le site, la base que
+   par l'API, et la base refuse une connexion sans mot de passe.
+
+Au tout premier démarrage, MongoDB crée son compte root puis le compte de
+l'application (`deploiement/mongo/creer_compte_application.sh`).
 
 Si une étape échoue, les suivantes ne sont pas exécutées.
 
@@ -85,12 +91,15 @@ auto-signé : le navigateur affiche un avertissement, c'est attendu.
 | `make journaux` | Journaux en direct |
 | `make tests` | Tests unitaires dans les conteneurs |
 | `make fumee` | Test de fumée |
-| `make cloisonnement` | Preuve que l'API n'est joignable que par le site |
+| `make cloisonnement` | Preuve que l'API n'est joignable que par le site, et la base que par l'API |
 | `make tester-api` | Chaque fonction de l'API testée avec curl (36 requêtes) |
+| `make concurrence` | Huit processus écrivent le même document : pertes sans contrôle de version, aucune avec |
 | `make persistance` | Preuve que les données survivent à la recréation des conteneurs |
+| `make base` | Shell MongoDB (`mongosh`) sur la base, avec le compte de l'application |
+| `make sauvegarde` | Copie de la base dans `deploiement/sauvegardes/` |
 | `make charge` | Test de charge : 500 pages, 20 visiteurs simultanés |
 | `make couverture` | Tests unitaires avec leur couverture du code |
-| `make arreter` | Arrête et supprime les conteneurs ; les données restent |
+| `make arreter` | Arrête et supprime les conteneurs ; les données restent dans le volume |
 
 Pendant le développement, pour que les serveurs se relancent quand le code
 change :
@@ -107,7 +116,11 @@ RECHARGEMENT=1 make demarrer
 | `CLE_SESSION` | Clé qui signe le cookie de session du site |
 | `ADMIN_IDENTIFIANT`, `ADMIN_MOT_DE_PASSE` | Compte créé au premier démarrage de l'API |
 | `UID_HOTE`, `GID_HOTE` | Compte sous lequel tournent les conteneurs |
+| `MONGO_ROOT_MOT_DE_PASSE` | Compte root de MongoDB (administration, sauvegardes) ; l'API ne l'utilise pas |
+| `MONGO_MOT_DE_PASSE` | Compte `videotheque` de MongoDB, celui de l'API |
+| `MONGO_IMAGE` | Facultatif : image MongoDB (`mongo:8.0` par défaut ; `mongo:4.4` sans AVX) |
 | `PUBLICATION_WEB` | Port publié du site (`8080`, ou `adresse:port`) |
+| `TMDB_JETON` | Facultatif : jeton TMDb pour l'import avec affiches (sinon Wikidata) |
 
 ## Sur trois machines
 
@@ -115,7 +128,7 @@ RECHARGEMENT=1 make demarrer
 |---|---|---|---|---|
 | VM 1, frontale | Proxy HTTPS (nginx) | Configuration du proxy, certificat | 80, 443 | Les clients |
 | VM 2, présentation | Site Flask | Code du site | 5000 | La VM 1 seulement |
-| VM 3, données | API REST | Code de l'API, fichiers JSON | 5000 | La VM 2 seulement |
+| VM 3, données | API REST et MongoDB | Code de l'API, base (volume Docker) | 5000 (la base n'est pas publiée) | La VM 2 seulement |
 
 Le déploiement se lance depuis un **poste d'administration** : n'importe quelle
 machine qui a ce dépôt et qui joint les trois VM en SSH (le poste physique, ou
@@ -154,7 +167,7 @@ Chaque VM ne reçoit que ce qui la concerne :
 
 | VM | Code reçu | Secrets reçus |
 |---|---|---|
-| Données | `API/`, `deploiement/` | Clé des jetons, compte administrateur |
+| Données | `API/`, `deploiement/` | Clé des jetons, compte administrateur, mots de passe MongoDB |
 | Présentation | `serveur/`, `deploiement/` | Clé de session |
 | Frontale | `deploiement/` | Aucun |
 
@@ -202,6 +215,7 @@ deploiement/scripts/deployer_segmente.sh demo
 | Adresse de l'API vue du site | `http://api:5000` (nom Docker) | `http://<adresse VM 3>:5000` |
 | Port de l'API | non publié | publié sur l'adresse interne de la VM 3 |
 | Isolement de l'API | réseau Docker interne | pare-feu de la VM 3 |
+| Base MongoDB | réseau `donnees`, partagé avec l'API seule | idem, sur la VM 3 |
 | Chiffrement | facultatif (`make demarrer-https`) | frontal HTTPS sur la VM 1 |
 
 ## Ce qui a été vérifié, et ce qui reste à vérifier sur le lab
@@ -224,17 +238,25 @@ Reste à vérifier sur les VM du lab, que la simulation ne peut pas reproduire :
 
 ## Données
 
-Les données sont dans `API/donnees/` sur la machine qui porte l'API. Elles
-survivent à `make arreter` et à un nouveau déploiement.
+Les données sont dans le volume Docker `videotheque_donnees-mongo` (ou
+`videotheque-api_donnees-mongo` en déploiement segmenté), sur la machine qui
+porte la base. Elles survivent à `make arreter` et à un nouveau déploiement.
 
-Sauvegarde :
+Sauvegarde (archive compressée dans `deploiement/sauvegardes/`) :
 
 ```bash
-tar -czf sauvegarde-videotheque.tgz -C API donnees
+make sauvegarde
 ```
 
-Remise à zéro (conteneurs arrêtés) : supprimer le contenu de `API/donnees/`
-sauf `.gitkeep`. Le compte administrateur sera recréé au démarrage suivant.
+Restauration d'une archive :
+
+```bash
+cd deploiement && docker compose exec -T mongo sh -c 'mongorestore --archive --gzip --drop -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < sauvegardes/<fichier>.archive.gz
+```
+
+Remise à zéro : `cd deploiement && docker compose down -v` supprime les
+conteneurs **et le volume**. Au démarrage suivant, MongoDB recrée ses comptes
+et l'API son compte administrateur.
 
 ## Dépannage
 
@@ -243,9 +265,11 @@ sauf `.gitkeep`. Le compte administrateur sera recréé au démarrage suivant.
 | `CLE_JETONS … absente` | `deploiement/.env` n'existe pas | `make preparer` |
 | `port is already allocated` | Le port 8080 est pris | Changer `PUBLICATION_WEB` dans `deploiement/.env` |
 | `permission denied` sur le socket Docker | Compte hors du groupe `docker` | `sudo usermod -aG docker $USER`, puis se reconnecter |
-| Conteneur `api` en mauvaise santé, `Permission denied: '/donnees/…'` | `API/donnees/` n'appartient pas au compte des conteneurs | `deploiement/scripts/compte_conteneurs.sh` en root, ou `chown` vers le compte indiqué dans `.env` |
+| `MONGO_MOT_DE_PASSE … absent` | `.env` d'une version sans base | `make preparer` le complète |
+| Conteneur `mongo` qui redémarre en boucle, journal : « requires a CPU with AVX » | Le processeur de la VM n'expose pas AVX (exigé par MongoDB 5 et plus) | `MONGO_IMAGE=mongo:4.4` dans `deploiement/.env`, puis `docker compose down -v` et `make demarrer` |
+| L'API refuse de démarrer, `Authentication failed` | Le volume de la base a été créé avec d'autres mots de passe que ceux de `.env` | Remettre les anciens mots de passe, ou `docker compose down -v` (efface la base) |
 | Conteneur en mauvaise santé, `Permission denied` ou module introuvable sous `/app` | Le code n'est pas lisible par le compte des conteneurs (machine au masque de création restrictif) | `chmod -R a+rX API serveur` |
-| Bandeau « mode dégradé » qui ne part pas | L'API est arrêtée ou injoignable | `make etat`, `make journaux` |
+| Bandeau « mode dégradé » qui ne part pas | L'API ou la base est arrêtée ou injoignable | `make etat`, `make journaux` |
 | `502 Bad Gateway` par le frontal | Le site est injoignable depuis la VM frontale | Vérifier `AMONT_WEB` et la règle de pare-feu de la VM de présentation |
 | Le site segmenté affiche « mode dégradé » | La VM de présentation ne joint pas l'API | Vérifier `API_URL` et la règle de pare-feu de la VM des données (adresse autorisée) |
 | Avertissement de certificat dans le navigateur | Certificat auto-signé | Attendu ; accepter l'exception |
