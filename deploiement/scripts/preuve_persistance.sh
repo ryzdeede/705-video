@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Prouve que les données survivent à l'arrêt complet des conteneurs.
 #
-# Les conteneurs sont jetables : « docker compose down » les supprime. Les
-# données, elles, sont dans API/donnees sur l'hôte (volume monté). On relève
-# le catalogue, on supprime et recrée les conteneurs, puis on compare.
+# Les conteneurs sont jetables : « docker compose down » les supprime, base
+# comprise. Les données, elles, sont dans le volume nommé « donnees-mongo », qui
+# survit aux conteneurs. On relève le catalogue, on supprime et recrée les
+# conteneurs, puis on compare.
 #
 # À lancer quand la pile tourne (make demarrer).
 set -euo pipefail

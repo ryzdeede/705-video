@@ -1,6 +1,7 @@
 # Intégration continue : à chaque envoi sur GitHub, tout est revérifié.
 #
-#   unitaires     les tests de chaque tiers, isolément
+#   unitaires     les tests de chaque tiers, isolément (l'API sur un vrai MongoDB)
+#   analyse       analyse statique du code (ruff)
 #   bout-en-bout  les deux tiers lancés ensemble (conflits, pannes, concurrence)
 #   docker        le déploiement réel : image, conteneurs, test de fumée, cloisonnement
 
@@ -22,6 +23,14 @@ jobs:
             paquet: videotheque_api
           - tiers: serveur
             paquet: videotheque_web
+    # Un MongoDB jetable, le temps des tests (les tests du site ne s'en servent pas).
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+    env:
+      MONGO_URL_TESTS: mongodb://127.0.0.1:27017
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +54,13 @@ jobs:
   bout-en-bout:
     name: Tests de bout en bout
     runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+    env:
+      MONGO_URL_TESTS: mongodb://127.0.0.1:27017
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,6 +84,8 @@ jobs:
         run: make demo
       - name: Chaque fonction de l'API testée avec curl
         run: make tester-api
+      - name: Mises à jour perdues sans contrôle de version, aucune avec
+        run: make concurrence
       - name: Les données survivent à la recréation des conteneurs
         run: make persistance
       - name: Test de charge

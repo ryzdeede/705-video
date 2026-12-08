@@ -11,7 +11,11 @@ On y rejoue les situations que le projet doit tenir :
   * vingt écritures arrivent ensemble sur deux processus ;
   * l'API tombe, puis revient.
 
-    python -m pytest tests_integration -q -p no:cacheprovider
+Il faut un MongoDB joignable, désigné par MONGO_URL_TESTS ; la base
+« videotheque_tests » est vidée au début et à la fin.
+
+    docker run -d --rm -p 127.0.0.1:27017:27017 mongo:8.0
+    MONGO_URL_TESTS=mongodb://127.0.0.1:27017 python -m pytest tests_integration -q -p no:cacheprovider
 """
 
 import os
@@ -23,12 +27,17 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pymongo
 import pytest
 import requests
 
 RACINE = Path(__file__).resolve().parent.parent
 IDENTIFIANT = "admin"
 MOT_DE_PASSE = "admin-bout-en-bout"
+MONGO_URL = os.environ.get("MONGO_URL_TESTS")
+BASE_TESTS = "videotheque_tests"
+
+pytestmark = pytest.mark.skipif(not MONGO_URL, reason="demande un MongoDB (définir MONGO_URL_TESTS)")
 
 
 # ------------------------------------------------------------- les serveurs
@@ -78,10 +87,19 @@ class Pile:
         self.url_api = api.url + "/api/v1"
 
 
+def _vider_la_base():
+    client = pymongo.MongoClient(MONGO_URL, serverSelectionTimeoutMS=5000)
+    for nom in client[BASE_TESTS].list_collection_names():
+        client[BASE_TESTS].drop_collection(nom)
+    client.close()
+
+
 @pytest.fixture(scope="module")
 def pile(tmp_path_factory):
+    _vider_la_base()
     api = Serveur(RACINE / "API", {
-        "REPERTOIRE_DONNEES": str(tmp_path_factory.mktemp("donnees")),
+        "MONGO_URL": MONGO_URL,
+        "MONGO_BASE": BASE_TESTS,
         "CLE_JETONS": "cle-jetons-bout-en-bout-" + "x" * 24,
         "ADMIN_IDENTIFIANT": IDENTIFIANT,
         "ADMIN_MOT_DE_PASSE": MOT_DE_PASSE,
@@ -97,6 +115,7 @@ def pile(tmp_path_factory):
     yield Pile(api, site)
     site.arreter()
     api.arreter()
+    _vider_la_base()
 
 
 # ----------------------------------------------------------- le navigateur
@@ -231,7 +250,7 @@ def test_un_formulaire_envoye_deux_fois_ne_cree_qu_un_exemplaire(pile):
 
 
 def test_vingt_ecritures_simultanees_sur_deux_processus(pile):
-    """Le verrou de fichier à l'épreuve : aucun ajout ne doit se perdre entre les workers."""
+    """Le contrôle de version à l'épreuve : aucun ajout ne se perd entre les deux workers."""
     entetes = _jeton(pile)
     film = requests.post(pile.url_api + "/films", headers=entetes, timeout=10,
                          json={"titre": "Rashōmon", "annee": 1950}).json()

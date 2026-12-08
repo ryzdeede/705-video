@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Déploiement segmenté : un tiers par machine virtuelle.
 #
-#   VM frontale ── HTTPS ──► VM site ── HTTP + JSON ──► VM API ──► fichiers JSON
+#   VM frontale ── HTTPS ──► VM site ── HTTP + JSON ──► VM API ──► MongoDB (même VM)
 #
 # Lancé depuis un poste qui joint les trois VM en SSH (échange de clés fait).
 # Chaque VM ne reçoit que ce dont elle a besoin : son code, sa configuration,
-# ses secrets. La VM du site n'a jamais ni le code de l'API, ni les données.
+# ses secrets. La VM du site n'a jamais ni le code de l'API, ni la base.
 #
 #   scripts/deployer_segmente.sh deployer   copie, configure, lance, vérifie
 #   scripts/deployer_segmente.sh pare-feu   pose les règles de filtrage (sudo sur les VM)
@@ -42,9 +42,16 @@ CLE_JETONS=$(openssl rand -hex 32)
 CLE_SESSION=$(openssl rand -hex 32)
 ADMIN_IDENTIFIANT=admin
 ADMIN_MOT_DE_PASSE=$(openssl rand -hex 10)
+MONGO_ROOT_MOT_DE_PASSE=$(openssl rand -hex 16)
+MONGO_MOT_DE_PASSE=$(openssl rand -hex 16)
 FIN
         )
         echo "Secrets créés dans deploiement/secrets.env (le compte admin s'y trouve)."
+    fi
+    # Fichier d'une version précédente, sans base de données : on complète.
+    if ! grep -q '^MONGO_MOT_DE_PASSE=' "$SECRETS"; then
+        (umask 077; printf 'MONGO_ROOT_MOT_DE_PASSE=%s\nMONGO_MOT_DE_PASSE=%s\n' \
+            "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" >> "$SECRETS")
     fi
     # shellcheck disable=SC1090
     source "$SECRETS"
@@ -57,11 +64,11 @@ envoyer() {   # envoyer <utilisateur@machine> <dossier>...
     distant "$cible" "mkdir -p $REP && cd $REP && rm -rf \
         API/videotheque_api API/tests API/scripts API/jeu_demo \
         serveur/videotheque_web serveur/templates serveur/static serveur/tests \
-        deploiement/image deploiement/scripts"
+        deploiement/image deploiement/scripts deploiement/mongo"
     # … puis on copie le nouveau, sans données locales ni secrets.
     tar -C "$RACINE" -czf - \
         --exclude='__pycache__' --exclude='.git' --exclude='.pytest_cache' \
-        --exclude='API/donnees/*' --exclude='*.env' --exclude='deploiement/proxy/certs' \
+        --exclude='*.env' --exclude='deploiement/proxy/certs' \
         "$@" | distant "$cible" "tar -xzf - --no-same-owner -C $REP"
 }
 
@@ -79,12 +86,14 @@ lancer() {   # lancer <utilisateur@machine> <fichier compose>
 deployer() {
     preparer_secrets
 
-    echo "1/3  Tiers données sur $SSH_API"
+    echo "1/3  Tiers données (API + MongoDB) sur $SSH_API"
     envoyer "$SSH_API" API deploiement
     ecrire_env "$SSH_API" <<FIN
 CLE_JETONS=$CLE_JETONS
 ADMIN_IDENTIFIANT=$ADMIN_IDENTIFIANT
 ADMIN_MOT_DE_PASSE=$ADMIN_MOT_DE_PASSE
+MONGO_ROOT_MOT_DE_PASSE=$MONGO_ROOT_MOT_DE_PASSE
+MONGO_MOT_DE_PASSE=$MONGO_MOT_DE_PASSE
 ECOUTE_API=$IP_API:$PORT_API
 FIN
     lancer "$SSH_API" compose.vm-api.yml

@@ -1,11 +1,13 @@
-# Vidéothèque sur UNE machine : deux conteneurs issus de la même image.
+# Vidéothèque sur UNE machine : trois conteneurs, trois réseaux.
 #
-#   navigateur ──► web ──────────────► api ──────────────► fichiers JSON
-#                  site Flask          API REST            (volume de l'hôte)
-#                  port publié         aucun port publié
-#                  réseaux « frontal » et « interne »      réseau « interne » seul
+#   navigateur ──► web ─────────────► api ─────────────► mongo
+#                  site Flask         API REST           MongoDB
+#                  port publié        aucun port publié  aucun port publié
+#        réseau « frontal »   réseau « interne »   réseau « donnees »
 #
-# Le cloisonnement existe déjà ici : l'API n'est joignable que par le site.
+# Chaque conteneur ne joint que son voisin : le site ne voit pas la base, et
+# rien ne peut joindre l'API ou la base depuis l'extérieur. Les deux conteneurs
+# Flask sont issus de la même image ; seule l'application montée change.
 # Passer à trois machines (compose.vm-*.yml) ne change que la configuration.
 #
 #   make demarrer          lance cette pile (voir le Makefile à la racine)
@@ -15,22 +17,35 @@ name: videotheque
 
 services:
 
+  mongo:
+    extends:
+      file: commun.yml
+      service: mongo
+    networks:
+      - donnees
+    # Pas de section « ports » : seule l'API joint la base.
+
   api:
     extends:
       file: commun.yml
       service: flask
     environment:
-      REPERTOIRE_DONNEES: /donnees
+      # Compte de l'application, limité à la base videotheque (jamais le compte root).
+      MONGO_URL: mongodb://videotheque:${MONGO_MOT_DE_PASSE:?absent - lancez d'abord make preparer}@mongo:27017/?authSource=videotheque
       CLE_JETONS: ${CLE_JETONS:?absente - lancez d'abord make preparer}
       ADMIN_IDENTIFIANT: ${ADMIN_IDENTIFIANT:-admin}
       ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:?absent - lancez d'abord make preparer}
       RECHARGEMENT: ${RECHARGEMENT:-}
     volumes:
       - ../API:/app:ro            # le code : volume partagé avec l'hôte, en lecture seule
-      - ../API/donnees:/donnees   # les données : seul répertoire où l'API écrit
+    # L'API n'écrit nulle part sur le disque : tout son état est dans MongoDB.
     networks:
       - interne
+      - donnees
     # Pas de section « ports » : l'API n'est pas publiée sur l'hôte.
+    depends_on:
+      mongo:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/api/v1/sante', timeout=3)"]
       interval: 10s
@@ -92,3 +107,8 @@ networks:
   frontal: {}
   interne:
     internal: true   # réseau sans sortie : ni vers l'hôte, ni vers Internet
+  donnees:
+    internal: true   # l'API et la base seulement
+
+volumes:
+  donnees-mongo: {}  # « docker compose down » le garde ; seul « down -v » l'efface

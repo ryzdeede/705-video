@@ -40,16 +40,10 @@ publier() {   # publier <dossier> <URL du dépôt> : pousse l'historique du doss
 }
 
 remplacer() {   # remplacer <dossier> <URL du dépôt> : le dossier devient un sous-module
-    local dossier="$1" url="$2" reserve
-    # Les données locales de l'API ne sont pas suivies par git : on les met de
-    # côté le temps de remplacer le dossier.
-    reserve="$(mktemp -d)"
-    if [ -d "$dossier/donnees" ]; then cp -a "$dossier/donnees" "$reserve/"; fi
+    local dossier="$1" url="$2"
     git rm -r -q "$dossier"
     rm -rf "$dossier"
     git submodule add -b main "$url" "$dossier"
-    if [ -d "$reserve/donnees" ]; then cp -a "$reserve/donnees/." "$dossier/donnees/"; fi
-    rm -rf "$reserve"
 }
 
 trap 'echo "Échec. Pour revenir à l état de départ : git reset --hard HEAD"' ERR

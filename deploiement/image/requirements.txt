@@ -1,6 +1,7 @@
 # Contenu Python de l'image commune aux deux tiers.
 flask==3.1.3      # serveur web et moteur de gabarits Jinja
 gunicorn==26.2.0  # serveur WSGI de production
+pymongo==4.20.2   # pilote MongoDB (API)
 requests==2.34.2  # client HTTP (appels du site vers l'API, scripts)
 pytest==9.2.0     # pour lancer les tests dans le conteneur
 pytest-cov==7.1.0 # mesure de la couverture des tests (make couverture)

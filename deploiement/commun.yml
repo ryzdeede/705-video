@@ -22,6 +22,40 @@ services:
     init: true
     restart: unless-stopped
 
+  # Base de données MongoDB (image officielle, cours chap. II).
+  mongo:
+    image: ${MONGO_IMAGE:-mongo:8.0}
+    # Directement sous le compte « mongodb » de l'image (uid 999) : le script
+    # d'entrée n'a pas besoin de root, donc aucune capacité noyau n'est utile.
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    # Mémoire de travail bornée : les VM du lab sont petites (cours : dimensionnement des acteurs).
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      HOME: /tmp                       # le shell mongosh écrit son historique ici, pas dans les données
+      MONGO_INITDB_ROOT_USERNAME: root # compte d'administration, jamais utilisé par l'API
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_MOT_DE_PASSE:?absent - lancez d'abord make preparer}
+      MONGO_INITDB_DATABASE: videotheque
+      MONGO_UTILISATEUR: videotheque   # compte de l'API, créé par mongo/creer_compte_application.sh
+      MONGO_MOT_DE_PASSE: ${MONGO_MOT_DE_PASSE:?absent - lancez d'abord make preparer}
+    volumes:
+      - donnees-mongo:/data/db         # les données : un volume nommé, qui survit aux conteneurs
+      - ./mongo/creer_compte_application.sh:/docker-entrypoint-initdb.d/creer_compte_application.sh:ro
+    healthcheck:
+      # mongosh (MongoDB 6 et plus) ou mongo (MongoDB 4.4, pour les processeurs sans AVX)
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping: 1})' >/dev/null 2>&1 || mongo --quiet --eval 'db.adminCommand({ping: 1})' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 8s
+      retries: 6
+      start_period: 30s
+
   # Base du frontal HTTPS (nginx sans privilèges, ports 8080 et 8443 dans le conteneur).
   proxy:
     image: nginxinc/nginx-unprivileged:1.27-alpine
